@@ -10,7 +10,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 COPY --from=ui /src/runrail/web/static ./src/runrail/web/static
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir ".[apprise]"
 # RunRail runs as an ordinary user, not root: a task is whatever command you
 # give it, and it should not own the container. A fixed id, so the data
 # volume's ownership means the same thing on every host.

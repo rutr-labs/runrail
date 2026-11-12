@@ -17,6 +17,13 @@ to do on upgrade: everything you have saved stays available to every task and
 service, as before. A third migration adds columns to three tables.
 
 ### Added
+- **Apprise as a notification target.** Any URL whose scheme is not http(s) —
+  `discord://`, `tgram://`, `pover://`, `mailto://` and the rest of Apprise's
+  services — is delivered through [Apprise](https://github.com/caronc/apprise),
+  in the default webhook or a workflow's or service's own. It is an optional
+  extra (`pip install 'runrail[apprise]'`); without it a delivery says how to
+  install it. Settings and forms check the URL on save, and a test message
+  names the service rather than echoing a token.
 - **Choose where a secret or variable is available:** everything, or chosen
   projects, workflows and services. Adding a secret in Settings asks you to
   choose, with "Everything" one click away. A secret is still hidden in all

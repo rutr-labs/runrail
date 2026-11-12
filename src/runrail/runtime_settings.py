@@ -20,7 +20,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
-from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import select
@@ -65,17 +64,12 @@ _SECRET_REFERENCE = re.compile(r"\{\{\s*secrets\.[A-Za-z_][A-Za-z0-9_]*\s*\}\}")
 
 
 def _optional_url(value: Any) -> str | None:
-    if value in (None, ""):
-        return None
-    if not isinstance(value, str):
-        raise ValueError("must be an http(s) URL")
-    value = value.strip()
-    if _SECRET_REFERENCE.search(value):
-        return value
-    parts = urlsplit(value)
-    if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise ValueError("must be an http(s) URL with a host")
-    return value.rstrip("/")
+    """A webhook or Apprise URL; notify owns what either one means. A secret
+    reference is kept as written and read when an alert goes out."""
+    if isinstance(value, str) and _SECRET_REFERENCE.search(value):
+        return value.strip()
+    from runrail.notify import check_target
+    return check_target(value)
 
 
 def _optional_days(value: Any) -> int | None:
@@ -167,7 +161,8 @@ DEFINITIONS: tuple[Definition, ...] = (
     Definition("notify_webhook_url", "notify_webhook_url", None, _optional_url,
                "Default webhook",
                "Where alerts go unless a workflow or service names its own. Slack and "
-               "Teams incoming webhooks work as they are."),
+               "Teams incoming webhooks work as they are; any Apprise URL (discord://, "
+               "pover://, mailto://…) needs the apprise extra."),
     Definition("notify_events", None, list(EVENT_KINDS), _events, "Events to send",
                "Kinds of alert that reach the webhook. Everything still shows in Activity."),
     Definition("quiet_hours", None, None, _quiet_hours, "Quiet hours",
