@@ -1,0 +1,63 @@
+# Applied by CI's upgrade job with the PREVIOUS release's `runrail apply`, on
+# top of that release's seed_demo.py. The demo leaves optional fields empty;
+# these set every one, so the version under test has to read values an older
+# version accepted and saved (0.9.0 could not list a workflow whose webhook an
+# older release had stored).
+#
+# An older apply ignores keys it does not know, so a field can be added here
+# as soon as it exists: it is exercised from the release after.
+variables:
+  - name: UPGRADE_REGION
+    value: eu-west
+    description: A plain variable, saved by the previous release
+
+workflows:
+  - name: upgrade_every_field
+    description: Every optional workflow and task field set
+    schedule_cron: "30 6 * * 1-5"
+    schedule_timezone: Europe/London
+    enabled: true
+    max_concurrent_runs: 2
+    notify_webhook_url: https://hooks.example.invalid/runrail
+    auto_pause_failures: 3
+    missed_run_grace_minutes: 15
+    sla_minutes: 45
+    lock_resource: warehouse
+    lock_mode: shared
+    run_parameters:
+      - {name: report_date, type: date, default: yesterday, help: Which day to load}
+      - {name: region, type: choice, choices: [eu, us], default: eu}
+      - {name: row_limit, type: number, default: 1000}
+      - {name: dry_run, type: bool, default: false}
+      - {name: note, type: text}
+    tasks:
+      - name: extract
+        task_type: shell
+        command: echo "{{ parameters.region }}"
+        cwd: .
+        retries: 2
+        retry_delay_seconds: 5
+        timeout_seconds: 60
+        parameters: {chunk: 10}
+      - name: publish
+        task_type: shell
+        command: echo published
+        depends_on: [extract]
+        requires_approval: true
+        approval_prompt: Publish the export?
+
+  - name: upgrade_runs_after
+    description: Runs once upgrade_every_field has finished
+    after: [upgrade_every_field]
+    tasks:
+      - {name: only, task_type: shell, command: echo after}
+
+services:
+  - name: upgrade_service
+    description: Every optional service field set
+    command: python -c "print('ready')"
+    start_mode: manual
+    env_vars: {MODE: upgrade}
+    stop_timeout_seconds: 10
+    lock_resource: warehouse
+    notify_webhook_url: https://hooks.example.invalid/service
