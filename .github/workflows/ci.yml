@@ -183,3 +183,52 @@ jobs:
           name: e2e-traces
           path: frontend/test-results/
           retention-days: 7
+
+  # Upgrading has to keep working: a home filled by the latest release on PyPI,
+  # then opened by this checkout. 0.9.0 passed every job above and still could
+  # not list workflows an older release had saved.
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUNRAIL_HOME: /tmp/runrail-upgrade
+      OLD: /tmp/runrail-previous
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # the tags, for the previous release's seed script
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      # Everything in this step is the previous release's own code: its seed
+      # script for a realistic history, its `apply` for workflows with every
+      # optional field set, and its API for a secret it encrypts.
+      - name: Fill a home with the latest release
+        run: |
+          python -m venv "$OLD"
+          "$OLD/bin/pip" install --quiet runrail
+          version=$("$OLD/bin/python" -c "import importlib.metadata as m; print(m.version('runrail'))")
+          echo "Upgrading from $version"
+          git show "v$version:scripts/seed_demo.py" > "$OLD/seed_demo.py"
+          # It refuses the home RUNRAIL_HOME names, as it would a live one.
+          env -u RUNRAIL_HOME "$OLD/bin/python" -I "$OLD/seed_demo.py" --home "$RUNRAIL_HOME" --reset \
+            --days 14 --max-fires 2000 --log-files 200 --quiet
+          "$OLD/bin/runrail" apply tests/fixtures/upgrade_home.yml
+          "$OLD/bin/runrail" serve --port 8798 > "$OLD/serve.log" 2>&1 &
+          server=$!
+          for _ in $(seq 60); do curl -fs http://127.0.0.1:8798/api/health > /dev/null && break; sleep 1; done
+          curl -fsS -X POST http://127.0.0.1:8798/api/variables -H 'Content-Type: application/json' \
+            -d '{"name": "UPGRADE_TOKEN", "value": "kept-across-the-upgrade", "secret": true}'
+          kill "$server"; wait "$server" || true
+      - name: Open it with this checkout
+        run: |
+          pip install .
+          runrail serve --port 8799 > /tmp/runrail-serve.log 2>&1 &
+          python -I scripts/check_upgrade.py http://127.0.0.1:8799
+          runrail export > /dev/null
+          runrail status
+      - name: Server logs
+        if: failure()
+        run: cat "$OLD/serve.log" /tmp/runrail-serve.log 2>/dev/null || true
