@@ -10,6 +10,7 @@ import { groupAttempts } from '../attempts';
 import type { Run, TaskRun, Workflow } from '../types';
 import { Button, StatusBadge } from './ui';
 import { useToast } from './toast';
+import { useCan } from '../auth';
 
 /* ─── Run peek ─────────────────────────────────────────────
    A run, read without leaving where you are. Clicking a run on the timetable
@@ -66,6 +67,7 @@ function focusTask(taskRuns: TaskRun[]): TaskRun | undefined {
 }
 
 function RunPeek({ runId, onClose }: { runId: number; onClose: () => void }) {
+  const can = useCan();
   const [run, setRun] = useState<Run | null>(null);
   const [flow, setFlow] = useState<Workflow | null>(null);
   const [missing, setMissing] = useState(false);
@@ -155,12 +157,12 @@ function RunPeek({ runId, onClose }: { runId: number; onClose: () => void }) {
                 <Link className="btn btn-primary btn-md" to={`/runs/${run.id}`}>
                   {run.status === 'waiting_approval' ? 'Review and decide' : 'Open the full run'} <ArrowRight size={14} />
                 </Link>
-                {live
+                {can('run') && (live
                   ? <Button variant="ghost" disabled={busy} onClick={() => act(`/runs/${run.id}/cancel`, 'Cancelling the run')}>Cancel</Button>
                   : <Button variant="ghost" disabled={busy} onClick={() => act(`/runs/${run.id}/retry`, 'A new run is queued')}
                             title="Queue a new run with this run's parameters">
                       <RefreshCw size={13} /> {run.status === 'failed' ? 'Retry' : 'Run again'}
-                    </Button>}
+                    </Button>)}
               </div>
             </>
           ) : missing ? (

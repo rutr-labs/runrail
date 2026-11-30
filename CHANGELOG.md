@@ -22,6 +22,12 @@ Access. The CLI is unchanged. One migration adds two tables.
   (everything). Each has a name, an optional expiry and a last-used time, is
   shown once when made, and can be revoked. Scripts send one as
   `Authorization: Bearer <token>`. RunRail stores only a digest of each.
+- **The interface follows the token.** A button that would be refused is
+  not drawn: a `read` token sees no Run, Edit, New or Delete anywhere, and a
+  `run` token sees the controls that start and stop things but not the
+  editors. The dock says "Read only" or "Run access", so it is clear why.
+- **Pause schedule / Resume schedule** on a workflow's page, for `run`
+  access and above, without opening the editor.
 - **HTTPS without a proxy.** `runrail serve` and `runrail api` take
   `--ssl-certfile` and `--ssl-keyfile` (or `RUNRAIL_SSL_CERTFILE` and
   `RUNRAIL_SSL_KEYFILE`).

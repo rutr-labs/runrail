@@ -6,6 +6,7 @@ import { rrws } from '../ws';
 import { formatDate, timeAgo } from '../format';
 import { Button, EmptyState } from './ui';
 import { useToast } from './toast';
+import { useCan } from '../auth';
 
 /* ─── Run notes ────────────────────────────────────────────
    The annotation thread on a run: why it failed, what was checked, what to do
@@ -59,6 +60,7 @@ export interface RunNotesProps {
 
 export function RunNotes({ runId, initialNotes, onChanged, className }: RunNotesProps) {
   const { toast } = useToast();
+  const can = useCan();
   const [notes, setNotes] = useState<RunNote[] | null>(initialNotes ?? null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -226,7 +228,7 @@ export function RunNotes({ runId, initialNotes, onChanged, className }: RunNotes
                     <span className="run-note-edited" title={`Last edited ${formatDate(note.updated_at)}`}>edited</span>
                   )}
                   {state && <span className="run-note-state">{state === 'saving' ? 'Saving…' : 'Removing…'}</span>}
-                  {!state && !isEditing && (
+                  {!state && !isEditing && can('run') && (
                     <div className="run-note-actions">
                       <button className="edit-link" onClick={() => setEditing({ id: note.id, body: note.body })}>
                         Edit
@@ -286,21 +288,23 @@ export function RunNotes({ runId, initialNotes, onChanged, className }: RunNotes
         </div>
       )}
 
-      <form className="run-notes-form" onSubmit={submit}>
-        <label className="field">
-          <span>Add a note <em>Markdown is not rendered — plain text</em></span>
-          <textarea value={body} rows={3} maxLength={MAX_BODY}
-                    placeholder="What happened, what you checked, what to do next…"
-                    onChange={e => setBody(e.target.value)}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit(e);
-                    }} />
-        </label>
-        <div className="run-notes-form-foot">
-          <span className="run-notes-counter">{body.length}/{MAX_BODY}</span>
-          <Button type="submit" size="sm" disabled={!body.trim()}>Add note</Button>
-        </div>
-      </form>
+      {can('run') && (
+        <form className="run-notes-form" onSubmit={submit}>
+          <label className="field">
+            <span>Add a note <em>Markdown is not rendered — plain text</em></span>
+            <textarea value={body} rows={3} maxLength={MAX_BODY}
+                      placeholder="What happened, what you checked, what to do next…"
+                      onChange={e => setBody(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit(e);
+                      }} />
+          </label>
+          <div className="run-notes-form-foot">
+            <span className="run-notes-counter">{body.length}/{MAX_BODY}</span>
+            <Button type="submit" size="sm" disabled={!body.trim()}>Add note</Button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

@@ -8,8 +8,9 @@ import clsx from 'clsx';
 import { ApiError, api, errorMessage, post, put } from './api';
 import {
   EXPIRY_CHOICES, SCOPES, expiryLine, exposureNotice, scopeLabel, tokenNameProblem,
-  type AccessToken, type AuthStatus, type NewToken, type Scope, type TokensResponse,
+  type AccessToken, type NewToken, type Scope, type TokensResponse,
 } from './access';
+import { useAuth, useCan } from './auth';
 import { useNow, useVisibleInterval } from './hooks';
 import { useLive } from './live';
 import { formatDate, timeAgo, viewerZone } from './format';
@@ -68,6 +69,8 @@ export function SettingsPage() {
   const [settings, setSettings] = useState<SettingsMap | null>(null);
   const [eventKinds, setEventKinds] = useState<string[]>([]);
   const now = useNow(true, 30_000);
+  const can = useCan();
+  const full = can('full');
 
   const loadStatus = useCallback((refresh = false) => {
     void api<SystemStatus>(`/system/status${refresh ? '?refresh=1' : ''}`)
@@ -108,12 +111,17 @@ export function SettingsPage() {
           two columns of unequal cards: settings are read top to bottom. */}
       <div className="settings-cols">
         <nav className="settings-nav" aria-label="Sections">
-          {SECTIONS.map(label => (
+          {SECTIONS.filter(label => full || OPEN_SECTIONS.includes(label)).map(label => (
             <button key={label} type="button" onClick={() => jumpTo(label)}>{label.replace(/ and .*/, '')}</button>
           ))}
         </nav>
         <div className="settings-stack">
-          {settings && (
+          {!full && (
+            <p className="settings-readonly">
+              Settings, variables and backups are changed with full access. This token shows who you are signed in as, and the theme.
+            </p>
+          )}
+          {settings && full && (
             <>
               <WorkersGroup settings={settings} now={now} onSaved={onSaved} />
               <RetentionGroup settings={settings} now={now} onSaved={onSaved} cleanup={status?.retention.cleanup}
@@ -122,9 +130,9 @@ export function SettingsPage() {
               <CodeTrackingGroup settings={settings} now={now} onSaved={onSaved} />
             </>
           )}
-          <VariablesSection />
+          {full && <VariablesSection />}
           <AccessSection />
-          <BackupSection home={status?.home ?? null} />
+          {full && <BackupSection home={status?.home ?? null} />}
           <AppearanceSection />
         </div>
       </div>
@@ -134,6 +142,8 @@ export function SettingsPage() {
 }
 
 /** The sections, by the label each one carries, in page order. */
+/** The ones every signed-in browser sees; the rest change things. */
+const OPEN_SECTIONS = ['Access', 'Appearance'];
 const SECTIONS = ['Workers', 'Retention', 'Notifications', 'Code tracking', 'Variables and secrets', 'Access', 'Backup and restore', 'Appearance'];
 
 function jumpTo(label: string) {
@@ -183,6 +193,7 @@ function PathChip({ path, what }: { path: string; what: string }) {
 function SystemHero({ status, now, help, onChanged }: {
   status: SystemStatus | null; now: number; help: string | null; onChanged: (next: SystemStatus) => void;
 }) {
+  const can = useCan();
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const set = async (next: boolean) => {
@@ -214,9 +225,9 @@ function SystemHero({ status, now, help, onChanged }: {
       {paused ? (
         <div className="settings-pause-banner" role="status">
           <span>{pausedBanner(status.worker.running)}</span>
-          <Button onClick={() => set(false)} disabled={busy}><Play size={13} /> Resume</Button>
+          {can('run') && <Button onClick={() => set(false)} disabled={busy}><Play size={13} /> Resume</Button>}
         </div>
-      ) : (
+      ) : can('run') && (
         <div className="detail-actions settings-hero-action">
           <Button variant="ghost" className="settings-pause-btn" onClick={() => set(true)} disabled={busy}
                   title={help ?? undefined}>
@@ -934,7 +945,7 @@ function VariableItem({ row, onSaved }: { row: VariableRow; onSaved: (next: Vari
 function AccessSection() {
   const { toast } = useToast();
   const now = useNow(true, 60_000);
-  const [status, setStatus] = useState<AuthStatus | null>(null);
+  const status = useAuth();
   const [data, setData] = useState<TokensResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [fresh, setFresh] = useState<NewToken | null>(null);
@@ -943,9 +954,6 @@ function AccessSection() {
   const load = useCallback(() => {
     void api<TokensResponse>('/access/tokens').then(next => { setData(next); setLoadError(null); })
       .catch(error => setLoadError(reasonOf(error, 'Could not load tokens')));
-  }, []);
-  useEffect(() => {
-    void api<AuthStatus>('/auth/status').then(setStatus).catch(() => setStatus(null));
   }, []);
   useEffect(() => { if (full) load(); }, [full, load]);
 

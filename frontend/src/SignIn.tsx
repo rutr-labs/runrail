@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { KeyRound } from 'lucide-react';
 import { ApiError, SIGNED_OUT, api, post } from './api';
 import { tokenFromHash, type AuthStatus } from './access';
+import { AuthProvider } from './auth';
 import { Button } from './components/ui';
 import { RunRailMark } from './components/Brand';
 import { rrws } from './ws';
@@ -37,6 +38,7 @@ let arrival: Promise<Outcome> | null = null;
 
 export function SignInGate({ children }: { children: ReactNode }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [status, setStatus] = useState<AuthStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,6 +46,7 @@ export function SignInGate({ children }: { children: ReactNode }) {
     arrival ??= arrive();
     void arrival.then(({ status, error: problem }) => {
       if (!current) return;
+      setStatus(status);
       setSignedIn(status ? status.signed_in || !status.sign_in_required : false);
       setError(problem);
     });
@@ -60,11 +63,11 @@ export function SignInGate({ children }: { children: ReactNode }) {
   }, [signedIn]);
 
   if (signedIn === null) return <div className="signin" aria-busy="true" />;
-  if (signedIn) return <>{children}</>;
-  return <SignInPage error={error} onSignedIn={() => { setError(null); setSignedIn(true); }} />;
+  if (signedIn && status) return <AuthProvider status={status}>{children}</AuthProvider>;
+  return <SignInPage error={error} onSignedIn={next => { setError(null); setStatus(next); setSignedIn(true); }} />;
 }
 
-function SignInPage({ error, onSignedIn }: { error: string | null; onSignedIn: () => void }) {
+function SignInPage({ error, onSignedIn }: { error: string | null; onSignedIn: (status: AuthStatus) => void }) {
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(error);
@@ -78,9 +81,9 @@ function SignInPage({ error, onSignedIn }: { error: string | null; onSignedIn: (
     try {
       // A whole sign-in link pasted here works as well as the token alone.
       const pasted = value.includes('#') ? tokenFromHash(value.slice(value.indexOf('#'))) : null;
-      await post<AuthStatus>('/auth/sign-in', { token: pasted ?? value });
+      const next = await post<AuthStatus>('/auth/sign-in', { token: pasted ?? value });
       setToken('');
-      onSignedIn();
+      onSignedIn(next);
     } catch (caught) { setProblem(reasonOf(caught)); }
     finally { setBusy(false); }
   };

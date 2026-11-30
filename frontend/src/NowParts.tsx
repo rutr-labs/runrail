@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import { ArrowRight, Play, RefreshCw, ShieldAlert } from 'lucide-react';
 import { post } from './api';
+import { useCan } from './auth';
 import { formatDuration, timeAgo } from './format';
 import { useNow } from './hooks';
 import { Button, LoadingBar } from './components/ui';
@@ -81,6 +82,7 @@ export function AttentionBand({ approvals, failing, services, onChanged }: {
 
 function AttentionCard({ item, now, index, onChanged }: { item: Attention; now: number; index: number; onChanged: () => void }) {
   const { toast } = useToast();
+  const can = useCan();
   const peek = usePeek();
   const navTo = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -105,9 +107,11 @@ function AttentionCard({ item, now, index, onChanged }: { item: Attention; now: 
         <h3><Link to={`/services/${s.id}`} title={s.name}>{s.name}</Link></h3>
         <p className="attn-line">{describe(s, now).text || 'It keeps crashing.'}</p>
         <div className="attn-actions">
-          <Button size="sm" disabled={busy} onClick={() => act(`/services/${s.id}/restart`, `Restarting ${s.name}`)}>
-            <RefreshCw size={12} /> Restart
-          </Button>
+          {can('run') && (
+            <Button size="sm" disabled={busy} onClick={() => act(`/services/${s.id}/restart`, `Restarting ${s.name}`)}>
+              <RefreshCw size={12} /> Restart
+            </Button>
+          )}
           <Link className="text-link" to={`/services/${s.id}`}>Logs <ArrowRight size={12} /></Link>
         </div>
       </article>
@@ -141,10 +145,12 @@ function AttentionCard({ item, now, index, onChanged }: { item: Attention; now: 
       <h3><Link to={`/workflows/${flow.id}`} title={flow.name}>{flow.name}</Link></h3>
       <p className="attn-line">Its latest run failed, and it has not succeeded since.</p>
       <div className="attn-actions">
-        <Button size="sm" disabled={busy}
-                onClick={() => act(`/runs/${run.id}/retry`, `Retrying ${flow.name}`, fresh => peek.open(fresh.id))}>
-          <RefreshCw size={12} /> Retry
-        </Button>
+        {can('run') && (
+          <Button size="sm" disabled={busy}
+                  onClick={() => act(`/runs/${run.id}/retry`, `Retrying ${flow.name}`, fresh => peek.open(fresh.id))}>
+            <RefreshCw size={12} /> Retry
+          </Button>
+        )}
         <button type="button" className="text-link" onClick={() => peek.open(run.id)}>What happened <ArrowRight size={12} /></button>
       </div>
     </article>

@@ -3,13 +3,14 @@ import { createPortal, flushSync } from 'react-dom';
 import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
 import {
-  GitBranch, History, FolderOpen, Cpu, Package, Play, Plus, Search, ChevronRight, Server, Bell,
+  GitBranch, History, FolderOpen, Cpu, Package, Pause, Play, Plus, Search, ChevronRight, Server, Bell,
   Clock, Calendar, Zap, GitMerge, Activity, AlertTriangle, RefreshCw, Trash2, Pencil, ArrowLeft,
   Terminal, Download, Settings, ChevronsRight, Ban, X, SlidersHorizontal, ShieldAlert, Share2,
   BookOpen, Lock, Sun, Moon, ArrowRight, MonitorPlay, Radio, Ellipsis, ChevronDown, ChevronLeft,
   ChartGantt, List,
 } from 'lucide-react';
 import { api, del, post, put } from './api';
+import { Can, useAuth, useCan } from './auth';
 import { rrws } from './ws';
 import { formatBytes, formatDate, formatDuration, localDateKey, timeAgo, viewerZone } from './format';
 import { FilePicker } from './components/FilePicker';
@@ -319,6 +320,7 @@ function ShellFrame() {
             <Search size={14} /> <span>Search</span>
             <kbd>{navigator.platform?.includes('Mac') ? '⌘K' : 'Ctrl K'}</kbd>
           </button>
+          <AccessChip />
           <NotificationBell />
           <ThemeToggle />
           <Link to="/settings" className={clsx('dock-btn', isActive('/settings') && 'active')} aria-label="Settings" title="Settings">
@@ -452,8 +454,24 @@ type Command = {
   run: () => void;
 };
 
+/** Says so in the dock when this browser cannot change things, so missing
+ *  buttons are explained once and not wondered about on every page. */
+function AccessChip() {
+  const status = useAuth();
+  if (!status || status.scope === 'full' || !status.scope) return null;
+  const read = status.scope === 'read';
+  return (
+    <Link to="/settings" className="dock-access" title={`Signed in as ${status.name}. ${read
+      ? 'This token can look and change nothing.'
+      : 'This token can start, stop and approve, and edit nothing.'}`}>
+      {read ? 'Read only' : 'Run access'}
+    </Link>
+  );
+}
+
 function CommandPalette({ onClose }: { onClose: () => void }) {
   const navTo = useNavigate();
+  const can = useCan();
   const { toast } = useToast();
   const [query, setQuery] = useState('');
   // Entrance stagger plays once per open; clearing the query must not replay it.
@@ -479,7 +497,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
       icon: <Activity size={14} />, run: go('/wallboard'),
     });
     for (const w of flows) {
-      items.push({
+      if (can('run')) items.push({
         id: `trigger-${w.id}`, label: `Run ${w.name}`, hint: 'Trigger now',
         section: 'Workflows', icon: <Play size={14} />,
         run: async () => {
@@ -506,7 +524,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
       });
     }
     return items;
-  }, [flows, runs]);
+  }, [flows, runs, can]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -575,7 +593,8 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
 function CancelRunButton({ run, onDone, size = 'sm' }: { run: Run; onDone?: () => void; size?: 'sm' | 'md' }) {
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
-  if (!LIVE(run.status)) return null;
+  const can = useCan();
+  if (!LIVE(run.status) || !can('run')) return null;
   const cancel = async () => {
     setBusy(true);
     try {
@@ -901,6 +920,7 @@ function NowClock() {
    The home screen. It answers, in this order: is everything all right, what
    should I do about it, what is moving, and what happens next. */
 function Dashboard() {
+  const can = useCan();
   const { runs, flows, summary, services, serviceCount, waitingRuns, failing, mood, complete, refresh, approvals } = usePulse();
   const navTo = useNavigate();
   const { toast } = useToast();
@@ -1019,7 +1039,7 @@ function Dashboard() {
         </div>
         {!empty && <Departures flows={flows} />}
       </section>
-      {!empty && <Board runs={runs} flows={flows} complete={complete} failing={failingIds} onRun={runNow} onNowX={setNowX} onOpenRun={peek.open} />}
+      {!empty && <Board runs={runs} flows={flows} complete={complete} failing={failingIds} onRun={can('run') ? runNow : undefined} onNowX={setNowX} onOpenRun={peek.open} />}
       {/* The present, drawn once for the whole scene. */}
       {!empty && <span className="now-beam" aria-hidden="true" />}
       </div>
@@ -1738,6 +1758,7 @@ function QueueWhy({ run, flow }: { run: Run; flow?: Workflow }) {
 
 /* ─── Run detail ──────────────────────────────────────── */
 function RunDetail() {
+  const can = useCan();
   const { id } = useParams<{ id: string }>();
   const [run, setRun] = useState<Run>();
   const [flow, setFlow] = useState<Workflow>();
@@ -1848,7 +1869,7 @@ function RunDetail() {
           {/* Renders nothing unless the run is failed or cancelled. Resume is
               the primary action there, so Retry steps down to ghost. */}
           <ResumeButton run={run} onResumed={refresh} />
-          {!LIVE(run.status) && (
+          {!LIVE(run.status) && can('run') && (
             <Button variant="ghost" onClick={retry}
                     title="Queue a NEW run (new run id) with this run's parameters">
               <RefreshCw size={13} /> {run.status === 'failed' ? 'Retry' : 'Run again'}
@@ -2360,6 +2381,7 @@ function LatestReport() {
 
 /* ─── Projects ────────────────────────────────────────── */
 function Projects() {
+  const can = useCan();
   const [items, setItems] = useState<Project[]>([]);
   const [flows, setFlows] = useState<Workflow[] | null>(null);
   const [open, setOpen] = useState(false);
@@ -2388,7 +2410,7 @@ function Projects() {
         eyebrow="CODE"
         title="Projects"
         subtitle="Connect the folders where your scripts, notebooks, and SQL live."
-        action={<Button onClick={() => setOpen(true)}><Plus size={15} /> New project</Button>}
+        action={can('full') && <Button onClick={() => setOpen(true)}><Plus size={15} /> New project</Button>}
       />
       {items.length > 0 && flows?.length === 0 && (
         <div className="callout" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -2416,10 +2438,12 @@ function Projects() {
                 <span className="list-meta">
                   {used ? `${used} workflow${used === 1 ? '' : 's'}` : <Link className="edit-link" to="/workflows">Build a workflow</Link>}
                 </span>
-                <div className="row-actions">
-                  <button className="edit-link" onClick={() => setEditing(x)}>Edit</button>
-                  <button className="delete-link" onClick={() => removeProject(x)}>Remove</button>
-                </div>
+                {can('full') && (
+                  <div className="row-actions">
+                    <button className="edit-link" onClick={() => setEditing(x)}>Edit</button>
+                    <button className="delete-link" onClick={() => removeProject(x)}>Remove</button>
+                  </div>
+                )}
               </article>
             );
           })}
@@ -2429,7 +2453,7 @@ function Projects() {
           icon={<FolderOpen size={24} />}
           title="No projects connected"
           text="Choose a folder on this machine to make its scripts available to workflows."
-          action={<Button onClick={() => setOpen(true)}>Connect your first project</Button>}
+          action={can('full') && <Button onClick={() => setOpen(true)}>Connect your first project</Button>}
         />
       )}
       {open && <ProjectModal onClose={() => setOpen(false)} done={() => { setOpen(false); load(); }} />}
@@ -2506,6 +2530,7 @@ function EditProjectModal({ project, onClose, done }: { project: Project; onClos
 
 /* ─── Environments ────────────────────────────────────── */
 function Environments() {
+  const can = useCan();
   const [items, setItems] = useState<Env[]>([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Env | null>(null);
@@ -2534,7 +2559,7 @@ function Environments() {
         eyebrow="RUNTIMES"
         title="Environments"
         subtitle="Define how RunRail should execute your Python and data jobs."
-        action={<Button onClick={() => setOpen(true)}><Plus size={15} /> New environment</Button>}
+        action={can('full') && <Button onClick={() => setOpen(true)}><Plus size={15} /> New environment</Button>}
       />
       {items.length > 0 ? (
         <section className="panel list list--envs">
@@ -2561,10 +2586,12 @@ function Environments() {
                 <span className="list-meta">{x.managed ? 'Managed' : x.env_type}</span>
                 <span className="list-meta list-mono">{x.python_version ?? '—'}</span>
                 <span className="list-meta list-state">{x.status}</span>
-                <div className="row-actions">
-                  <button className="edit-link" disabled={building} onClick={() => setEditing(x)}>Edit</button>
-                  <button className="delete-link" disabled={building} onClick={() => removeEnv(x)}>Remove</button>
-                </div>
+                {can('full') && (
+                  <div className="row-actions">
+                    <button className="edit-link" disabled={building} onClick={() => setEditing(x)}>Edit</button>
+                    <button className="delete-link" disabled={building} onClick={() => removeEnv(x)}>Remove</button>
+                  </div>
+                )}
               </article>
             );
           })}
@@ -2574,7 +2601,7 @@ function Environments() {
           icon={<Cpu size={24} />}
           title="Add your first runtime"
           text="Environments let each task select a Python executable, Conda environment, and environment variables."
-          action={<Button onClick={() => setOpen(true)}>Add environment</Button>}
+          action={can('full') && <Button onClick={() => setOpen(true)}>Add environment</Button>}
         />
       )}
       {open && <EnvironmentModal onClose={() => setOpen(false)} done={() => { setOpen(false); load(); }} />}
@@ -2705,6 +2732,7 @@ const HISTORY_TICKS = 16;
 type FlowFilter = 'all' | 'scheduled' | 'chained' | 'manual' | 'paused' | 'failing';
 
 function Workflows() {
+  const can = useCan();
   const [items, setItems] = useState<Workflow[] | null>(null);
   const [runs, setRuns] = useState<Run[]>([]);
   const [open, setOpen] = useState(false);
@@ -2795,7 +2823,7 @@ function Workflows() {
         subtitle={items.length
           ? `${items.length} workflow${items.length === 1 ? '' : 's'}. Each line shows how its recent runs went and when it runs next.`
           : 'Orchestrate scripts and notebooks with schedules and dependencies.'}
-        action={<Button onClick={() => setOpen(true)}><Plus size={15} /> New workflow</Button>}
+        action={can('full') && <Button onClick={() => setOpen(true)}><Plus size={15} /> New workflow</Button>}
       />
       {items.length > 0 ? (
         <>
@@ -2865,10 +2893,12 @@ function Workflows() {
                     {last ? timeAgo(last.started_at || last.created_at) : 'Not yet'}
                   </span>
                   <span className="flow-next">{next ? <Countdown at={next} /> : '—'}</span>
-                  <button type="button" className="flow-run" onClick={e => runWorkflow(e, w.id)}
-                          title={`Run ${w.name} now`} aria-label={`Run ${w.name} now`}>
-                    <Play size={12} /><span>Run</span>
-                  </button>
+                  {can('run') && (
+                    <button type="button" className="flow-run" onClick={e => runWorkflow(e, w.id)}
+                            title={`Run ${w.name} now`} aria-label={`Run ${w.name} now`}>
+                      <Play size={12} /><span>Run</span>
+                    </button>
+                  )}
                 </article>
               );
             })}
@@ -2882,7 +2912,7 @@ function Workflows() {
           icon={<GitBranch size={24} />}
           title="Build your first workflow"
           text="Combine existing scripts into reliable, observable, dependency-ordered runs."
-          action={<Button onClick={() => setOpen(true)}>Create workflow</Button>}
+          action={can('full') && <Button onClick={() => setOpen(true)}>Create workflow</Button>}
         />
       )}
       {open && <WorkflowModal onClose={() => setOpen(false)} done={id => navTo(`/workflows/${id}`)} />}
@@ -3091,6 +3121,7 @@ function EditWorkflowModal({ w, onClose, done }: { w: Workflow; onClose: () => v
 
 /* ─── Workflow Detail ─────────────────────────────────── */
 function WorkflowDetail() {
+  const can = useCan();
   const { id } = useParams<{ id: string }>();
   const [w, setW] = useState<Workflow>();
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -3137,6 +3168,18 @@ function WorkflowDetail() {
       load();
     } catch (error) {
       toast(error instanceof Error ? error.message : 'Could not remove task', 'error');
+    }
+  };
+
+  // Pausing is something an operator does without opening the editor, and
+  // without the full access that saving a workflow needs.
+  const switchSchedule = async () => {
+    if (!w) return;
+    try {
+      setW(await post<Workflow>(`/workflows/${w.id}/schedule`, { enabled: !w.enabled }));
+      toast(w.enabled ? `${w.name} is paused` : `${w.name} is back on its schedule`);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not change the schedule', 'error');
     }
   };
 
@@ -3245,19 +3288,29 @@ function WorkflowDetail() {
           // one place the person who set it up will look.
           <p className="webhook-warn" title={`Last attempt ${w.webhook_error_at ? new Date(w.webhook_error_at).toLocaleString() : ''}`}>
             <AlertTriangle size={12} /> Alerts are not being delivered: {w.webhook_error}.
-            <button type="button" className="text-link" onClick={() => setEditOpen(true)}>Check the webhook</button>
+            {can('full') && <button type="button" className="text-link" onClick={() => setEditOpen(true)}>Check the webhook</button>}
           </p>
         )}
         <div className="detail-actions">
-          <Button onClick={runNow}><Play size={13} /> Run now</Button>
-          <Button variant="ghost" onClick={() => setRunParamsOpen(true)}
-                  title={w.run_parameters_json?.length ? 'Choose the values for this run' : 'Run with one-off parameters'}>
-            <SlidersHorizontal size={13} /> Run with…
-          </Button>
-          <Button variant="ghost" onClick={() => setBackfillOpen(true)}><Calendar size={13} /> Backfill</Button>
-          <span className="detail-actions-rule" aria-hidden="true" />
-          <Button variant="ghost" onClick={() => setEditOpen(true)}><Pencil size={13} /> Edit</Button>
-          <Button variant="ghost" onClick={() => setAddOpen(true)}><Plus size={13} /> Add task</Button>
+          <Can scope="run">
+            <Button onClick={runNow}><Play size={13} /> Run now</Button>
+            <Button variant="ghost" onClick={() => setRunParamsOpen(true)}
+                    title={w.run_parameters_json?.length ? 'Choose the values for this run' : 'Run with one-off parameters'}>
+              <SlidersHorizontal size={13} /> Run with…
+            </Button>
+            <Button variant="ghost" onClick={() => setBackfillOpen(true)}><Calendar size={13} /> Backfill</Button>
+            {w.schedule_cron && (
+              <Button variant="ghost" onClick={switchSchedule}
+                      title={w.enabled ? 'Stop new scheduled runs until you resume' : 'Let the schedule start runs again'}>
+                {w.enabled ? <><Pause size={13} /> Pause schedule</> : <><Play size={13} /> Resume schedule</>}
+              </Button>
+            )}
+          </Can>
+          <Can scope="full">
+            <span className="detail-actions-rule" aria-hidden="true" />
+            <Button variant="ghost" onClick={() => setEditOpen(true)}><Pencil size={13} /> Edit</Button>
+            <Button variant="ghost" onClick={() => setAddOpen(true)}><Plus size={13} /> Add task</Button>
+          </Can>
           <SnoozeControl workflow={w} onChange={setW} />
           {tasks.some(t => t.task_type === 'notebook') && (
             <Link className="btn btn-ghost btn-md" to={`/reports/${w.id}/latest`}
@@ -3265,7 +3318,7 @@ function WorkflowDetail() {
               <BookOpen size={13} /> Latest report
             </Link>
           )}
-          <Button variant="danger" onClick={deleteWorkflow} title="Delete this workflow"><Trash2 size={13} /></Button>
+          {can('full') && <Button variant="danger" onClick={deleteWorkflow} title="Delete this workflow"><Trash2 size={13} /></Button>}
         </div>
       </header>
 
@@ -3282,7 +3335,7 @@ function WorkflowDetail() {
                 : 'Each task starts once everything it depends on has succeeded. Select one to see what it runs.'}
             </p>
           </div>
-          <Button variant="ghost" size="sm" onClick={() => setAddOpen(true)}><Plus size={13} /> Add task</Button>
+          {can('full') && <Button variant="ghost" size="sm" onClick={() => setAddOpen(true)}><Plus size={13} /> Add task</Button>}
         </div>
         {orderedTasks.length > 0 ? (
           <Pipeline
@@ -3301,7 +3354,7 @@ function WorkflowDetail() {
             icon={<Zap size={22} />}
             title="No tasks yet"
             text="Add your first task to start building this workflow."
-            action={<Button onClick={() => setAddOpen(true)}><Plus size={15} /> Add first task</Button>}
+            action={can('full') && <Button onClick={() => setAddOpen(true)}><Plus size={15} /> Add first task</Button>}
           />
         )}
         {picked && (
@@ -3311,8 +3364,10 @@ function WorkflowDetail() {
               <h3 title={picked.name}>{picked.name}</h3>
               <TrendSpark series={trends.byTaskId.get(picked.id)} taskName={picked.name} size="sm" showLabel />
               <div className="task-card-actions">
-                <Button variant="ghost" size="sm" onClick={() => setEditingTask(picked)}><Pencil size={12} /> Edit task</Button>
-                <button className="delete-link" onClick={() => removeTask(picked)}>Remove</button>
+                <Can scope="full">
+                  <Button variant="ghost" size="sm" onClick={() => setEditingTask(picked)}><Pencil size={12} /> Edit task</Button>
+                  <button className="delete-link" onClick={() => removeTask(picked)}>Remove</button>
+                </Can>
                 <button type="button" className="peek-close task-inspector-close" onClick={() => setPickedName(null)} aria-label="Close"><X size={14} /></button>
               </div>
             </div>

@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import { api, post } from '../api';
 import { Button } from './ui';
 import { useToast } from './toast';
+import { useCan } from '../auth';
 
 /* ─── Snooze ───────────────────────────────────────────────
    Mute a workflow's alerts until an instant. Two exports:
@@ -153,6 +154,7 @@ export function SnoozeBadge<W extends SnoozeWorkflow>({
   showUndo?: boolean;
 }) {
   const { toast } = useToast();
+  const can = useCan();
   const [busy, setBusy] = useState(false);
   const expired = useRef(false);
   // Recomputed every render rather than derived from `now`, so the ticker
@@ -191,7 +193,7 @@ export function SnoozeBadge<W extends SnoozeWorkflow>({
       {pausesRuns && (
         <span className="snooze-chip-tag"><Pause size={9} strokeWidth={3} />runs paused</span>
       )}
-      {showUndo && (
+      {showUndo && can('run') && (
         <button
           type="button"
           className="snooze-chip-undo"
@@ -264,6 +266,7 @@ export function SnoozeControl<W extends SnoozeWorkflow>({
   label?: string;
 }) {
   const { toast } = useToast();
+  const can = useCan();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pauseRuns, setPauseRuns] = useState(false);
@@ -377,6 +380,9 @@ export function SnoozeControl<W extends SnoozeWorkflow>({
 
   const triggerText = label ?? (active ? `Muted · ${formatRemaining(until!.getTime() - now)}` : 'Snooze');
 
+  // Muting alerts is something an operator does; a read-only screen sees the
+  // badge that says alerts are muted, without the control.
+  if (!can('run')) return null;
   return (
     <>
       {/* The wrapper is the popover's anchor (Button forwards no ref) and the
