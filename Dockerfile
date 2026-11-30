@@ -17,7 +17,10 @@ RUN pip install --no-cache-dir .
 RUN groupadd --system --gid 10001 runrail \
     && useradd --system --uid 10001 --gid runrail --home-dir /data --shell /usr/sbin/nologin runrail \
     && mkdir -p /data && chown runrail:runrail /data
-ENV RUNRAIL_HOME=/data RUNRAIL_HOST=0.0.0.0
+# Tasks and services start with a clean environment: what a program needs to
+# run, plus your variables and secrets, and not whatever the container was
+# started with. RUNRAIL_TASK_ENV_PASS_THROUGH names anything else they need.
+ENV RUNRAIL_HOME=/data RUNRAIL_HOST=0.0.0.0 RUNRAIL_CLEAN_TASK_ENV=true
 VOLUME /data
 EXPOSE 8080
 USER runrail

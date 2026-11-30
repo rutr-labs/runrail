@@ -16,7 +16,11 @@ account that ran it. Runs are not entries; a run says who started it itself
 
 What is never written: a variable's or secret's value (its name, and that it
 changed, is), an environment value (names only), a webhook address past its
-host, or a token. Every string is also passed through the secrets masker, so
+host, or a token. An environment value or an address that is a reference to
+a secret, {{ secrets.NAME }}, is the exception that is not one: it is the
+secret's name, and is written as it stands, so "moved to a secret" can be
+read from the entry. Where a variable is available, and the project it
+belongs to, are recorded by name. Every string is also passed through the secrets masker, so
 a secret pasted into a command does not land here either. Entries are not
 edited or deleted by anything but `prune`, which drops those older than the
 "Keep the change log for" setting.
@@ -78,8 +82,10 @@ _FIELDS: dict[type, tuple[str, tuple[str, ...]]] = {
         "name", "env_type", "executable", "conda_env", "env_vars_json", "description",
         "managed", "base_executable", "packages_json")),
     Project: ("project", ("name", "root_path", "description", "default_environment_id")),
-    # The value is compared and never kept; see _shown.
-    Variable: ("variable", ("name", "secret", "description", "value")),
+    # The value is compared and never kept; see _shown. A project's own
+    # variable names its project; a global one says where it is available.
+    Variable: ("variable", ("name", "secret", "description", "value", "project_id",
+                            "available_to")),
 }
 
 #: Columns that point at another row are recorded by that row's name.
@@ -139,6 +145,10 @@ def snapshot(obj: Any) -> Snapshot:
             names = [db.get(Workflow, upstream_id) for upstream_id in obj.after] if db else []
             values["after"] = sorted(row.name for row in names if row is not None)
             continue
+        if column == "available_to":  # a global variable's places, by name
+            if obj.project_id is None:
+                values["available_to"] = _places(db, obj)
+            continue
         value = getattr(obj, column)
         if column in _NAMED and value is not None:
             row = db.get(_NAMED[column][1], value) if db else None
@@ -154,11 +164,33 @@ def snapshot(obj: Any) -> Snapshot:
     return Snapshot(kind, obj.id, name, workflow_id, values)
 
 
+def _places(db: Session | None, row: Variable) -> Any:
+    """Where a variable is available, in words: "everything", or the chosen
+    places by name, as ["project etl", "workflow nightly"]. None chosen is
+    "nothing": it is used only where a value refers to it."""
+    if row.everything:
+        return "everything"
+    found: list[str] = []
+    for kind, model in variables.PLACES.items():
+        ids = (row.places_json or {}).get(kind) or []
+        rows = [db.get(model, place_id) for place_id in ids] if db else []
+        found += sorted(f"{kind[:-1]} {place.name}" for place in rows if place is not None)
+    return found or "nothing"
+
+
+def _reference(value: Any) -> bool:
+    """A value that is one {{ secrets.NAME }} and nothing else. It names a
+    secret and holds none of it, so it is written down as it stands."""
+    return isinstance(value, str) and variables.REFERENCE.fullmatch(value.strip()) is not None
+
+
 def address(value: Any) -> Any:
     """A webhook address cut to its host, as runrail.schemas.shown_address
     shows it to a narrower token: the rest of it is a credential."""
     if not value or not isinstance(value, str):
         return value
+    if _reference(value):
+        return value.strip()
     parts = urlsplit(value)
     return f"{parts.scheme}://{parts.hostname}/…" if parts.hostname else HIDDEN
 
@@ -184,7 +216,8 @@ def _shown(key: str, value: Any, masker, was: Any = ...) -> Any:
         if not isinstance(value, dict):
             return None if not value else HIDDEN
         before = was if isinstance(was, dict) else {}
-        return {str(name): CHANGED if name in before and before[name] != item else HIDDEN
+        return {str(name): item.strip() if _reference(item)
+                else CHANGED if name in before and before[name] != item else HIDDEN
                 for name, item in value.items()}
     if key in _ADDRESSES:
         shown = address(value)

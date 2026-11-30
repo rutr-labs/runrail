@@ -23,7 +23,7 @@ from datetime import datetime
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
-from runrail import runtime_settings
+from runrail import runtime_settings, variables
 from runrail.models import RunStatus, TaskRun, Workflow, WorkflowRun, _aware, now
 
 _TIMEOUT_SECONDS = 10
@@ -87,7 +87,33 @@ def deliver(url: str, text: str, **fields) -> str | None:
         return f"{type(exc).__name__}: {exc}"
 
 
-def _post(url: str, text: str, *, workflow_id: int | None = None, **fields) -> None:
+def address(url: str, target=None) -> tuple[str | None, str | None]:
+    """The address to post to, and why not when there is none: a stored
+    address may refer to a secret ({{ secrets.NAME }}), read here, when it is
+    used. `target` is the workflow or service the address belongs to, so a
+    project's own secret is found; None is the default webhook."""
+    try:
+        return variables.resolve(url, target, "The webhook address"), None
+    except variables.MissingSecret as exc:
+        return None, f"Not sent: {exc}"
+
+
+def shown_host(url: str) -> str | None:
+    """The host of a stored address, for "sent to hooks.example.com". None
+    when the address is kept in a secret: no part of that is shown."""
+    return None if variables.references(url) else urllib.parse.urlsplit(url).hostname
+
+
+def send(url: str, text: str, target=None, **fields) -> str | None:
+    """Resolve the address and post one message now; None on success or the
+    error as text, with any secret in it hidden."""
+    resolved, problem = address(url, target)
+    if resolved is None:
+        return problem
+    return variables.masker().text(deliver(resolved, text, **fields))
+
+
+def _post(url: str, text: str, *, workflow_id: int | None = None, target=None, **fields) -> None:
     """Send a message without holding anyone up.
 
     Delivery runs on its own thread: it used to run on the worker thread that
@@ -101,15 +127,29 @@ def _post(url: str, text: str, *, workflow_id: int | None = None, **fields) -> N
     if not runtime_settings.alerts_allowed(fields.get("event")):
         return  # switched off in Settings, or quiet hours; Activity still has it
     threading.Thread(target=_send_and_record, args=(url, text, workflow_id, fields),
+                     kwargs={"target": target} if target is not None else {},
                      name="runrail-webhook", daemon=True).start()
 
 
-def _send_and_record(url: str, text: str, workflow_id: int | None, fields: dict) -> None:
-    error = deliver(url, text, **fields)
+def _send_and_record(url: str, text: str, workflow_id: int | None, fields: dict,
+                     target=None) -> None:
+    from runrail.db import SessionLocal
+    if workflow_id is not None and target is None:
+        # A workflow's own address may refer to its project's secret; the
+        # default webhook only ever means a global one.
+        try:
+            with SessionLocal() as db:
+                workflow = db.get(Workflow, workflow_id)
+                if workflow is not None and workflow.notify_webhook_url == url:
+                    target = variables.Target.of(workflow)
+        except Exception:
+            log.exception("could not read workflow %s before its webhook", workflow_id)
+    error = send(url, text, target, **fields)
     if workflow_id is None:
+        if error:
+            log.warning("webhook failed: %s", error)
         return
     try:
-        from runrail.db import SessionLocal
         with SessionLocal() as db:
             db.execute(update(Workflow).where(Workflow.id == workflow_id).values(
                 webhook_error=error, webhook_error_at=now() if error else None,

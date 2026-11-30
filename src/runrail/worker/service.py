@@ -329,13 +329,26 @@ def _run_task(db: Session, run: WorkflowRun, workflow: Workflow, task: Task) -> 
         # used to escape it and leave this attempt's row `running` for good.
         try:
             context = _context(run, task_run, task, project, workflow.schedule_timezone)
-            # Variables and secrets from Settings first; the environment's own
-            # variables, applied next, win over them.
-            env = variables.child_environment()
+            for label, text in (("command", task.command), ("script path", task.script_path),
+                                ("notebook path", task.notebook_path), ("SQL path", task.sql_path),
+                                ("working directory", task.cwd),
+                                *((f"parameter {key}", value)
+                                  for key, value in (task.parameters_json or {}).items())):
+                if variables.refers_to_secret(text):
+                    raise RuntimeError(f"The task's {label}: {variables.NOT_IN_COMMANDS}")
+            # The variables and secrets available to this workflow and its
+            # project first; the environment's own, applied next, win over
+            # them, and may refer to a secret.
+            target = variables.Target(workflow_id=workflow.id, project_id=project_id)
+            env, received = variables.start_environment(target)
             configured_pythonpath = ""
             if environment and environment.env_vars_json:
-                env.update({k: str(v) for k, v in environment.env_vars_json.items()})
+                variables.overlay(env, environment.env_vars_json, received, target,
+                                  f"Environment '{environment.name}'")
                 configured_pythonpath = str(environment.env_vars_json.get("PYTHONPATH", ""))
+            # Names only: what it was started with, for the run page.
+            task_run.received_json = received.names()
+            variables.record_received(db, received, run.id)
             if environment and environment.managed:
                 environment_root = managed_environment_path(environment)
                 env["PYTHONNOUSERSITE"] = "1"

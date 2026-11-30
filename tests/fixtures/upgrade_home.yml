@@ -57,7 +57,11 @@ services:
     description: Every optional service field set
     command: python -c "print('ready')"
     start_mode: manual
-    env_vars: {MODE: upgrade}
+    # The reference names the secret CI saves through the previous release's
+    # API. A release from before 0.10 stores it as plain text, which is what
+    # the version under test then has to read as a reference.
+    env_vars: {MODE: upgrade, UPSTREAM_TOKEN: "{{ secrets.UPGRADE_TOKEN }}"}
+    needs: {variables: [UPGRADE_REGION], secrets: [UPGRADE_TOKEN]}
     stop_timeout_seconds: 10
     lock_resource: warehouse
     notify_webhook_url: https://hooks.example.invalid/service

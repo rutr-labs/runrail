@@ -16,6 +16,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -351,6 +352,9 @@ class TaskRun(Base):
     # The code it ran (a CodeManifest). A column, not only a key in
     # inputs_json, so retention can tell which code is still needed.
     code_manifest: Mapped[str | None] = mapped_column(String(64), index=True)
+    # The names, never the values, of the variables and secrets this attempt
+    # was started with: {"variables": [...], "secrets": [...]}.
+    received_json: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     workflow_run: Mapped[WorkflowRun] = relationship(back_populates="task_runs")
     task: Mapped[Task] = relationship()
 
@@ -549,17 +553,40 @@ class CleanupPass(Base):
 
 
 class Variable(TimestampMixin, Base):
-    """A variable or secret every task and service gets in its environment;
+    """A variable or secret handed to tasks and services in their environment;
     see runrail.variables. A secret's value is stored encrypted, and `key_id`
-    names the key it was encrypted with."""
+    names the key it was encrypted with.
+
+    A row with a `project_id` is that project's own variable: only its tasks
+    and services get it, and it wins over a global one of the same name. A
+    global row is available to everything, or only to the places listed in
+    `places_json`."""
 
     __tablename__ = "variables"
+    # A name is unique among the global rows, and within a project.
+    # runrail.variables checks the same ignoring case; these hold when two
+    # requests arrive together.
+    __table_args__ = (
+        Index("uq_variables_global_name", "name", unique=True,
+              sqlite_where=text("project_id IS NULL"), postgresql_where=text("project_id IS NULL")),
+        Index("uq_variables_project_name", "project_id", "name", unique=True),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(128), unique=True)
+    name: Mapped[str] = mapped_column(String(128))
     secret: Mapped[bool] = mapped_column(Boolean, default=False)
     value: Mapped[str] = mapped_column(Text)
     key_id: Mapped[str | None] = mapped_column(String(32))
     description: Mapped[str | None] = mapped_column(Text)
+    project_id: Mapped[int | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE", name="fk_variables_project_id"))
+    #: Global rows only: every task and service gets it.
+    everything: Mapped[bool] = mapped_column(Boolean, default=True)
+    #: When not everything: {"projects": [ids], "workflows": [ids], "services": [ids]}.
+    #: All empty means nothing gets it on its own; it is used by reference.
+    places_json: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    #: When a task or service was last started with it, and the run if it was a task.
+    last_received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_received_run_id: Mapped[int | None] = mapped_column(Integer)
 
 
 class CodeBlob(Base):
@@ -612,6 +639,8 @@ class ServiceSession(Base):
     log_path: Mapped[str | None] = mapped_column(Text)
     #: The supervisor that started it.
     owner: Mapped[str | None] = mapped_column(String(128))
+    #: As TaskRun.received_json: names only.
+    received_json: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     service: Mapped[Service] = relationship(back_populates="sessions")
 
 

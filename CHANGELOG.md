@@ -12,7 +12,42 @@ signed in after that. Scripts that call the API need a token from Settings →
 Access. The CLI is unchanged. Two migrations add three tables and one
 column.
 
+Secrets and variables can now be limited to the places that need them. Nothing
+to do on upgrade: everything you have saved stays available to every task and
+service, as before. A third migration adds columns to three tables.
+
 ### Added
+- **Choose where a secret or variable is available:** everything, or chosen
+  projects, workflows and services. Adding a secret in Settings asks you to
+  choose, with "Everything" one click away. A secret is still hidden in all
+  output wherever it is available. This guards against accidental exposure,
+  such as a script that prints its environment. It is not a wall between
+  workflows, because tasks run as the user who owns RunRail's data folder;
+  SECURITY.md says so in full.
+- **Project variables.** A project can have its own variables and secrets,
+  which only its workflows and services get. The order is global, then the
+  project's, then the environment's, then the service's, and the list in
+  Settings says where a value is overridden.
+- **Secret references.** A value in an environment's or a service's
+  variables, and a webhook address (a workflow's, a service's or the
+  default), can be written `{{ secrets.NAME }}`. RunRail stores and shows
+  the reference and reads the secret when it is used. A missing secret stops
+  the start, or the alert, with a message that names it.
+- **Move to a secret.** Where a plain value looks like a credential (any
+  webhook address, or a variable called something like `API_TOKEN`), the
+  form offers to save it as a secret and leave a reference in its place.
+- **"Received" on a run.** Each task lists the names of the variables and
+  secrets it was started with; values are never recorded. Each secret in
+  Settings shows where it is available, where it is referred to, and when
+  something last received it.
+- **Exports say what they need.** Each workflow and service in an exported
+  YAML file lists the names of the variables and secrets it uses under
+  `needs`. `runrail apply` and a restore from Settings report the ones the
+  machine does not have, as `missing:` lines, and apply the rest.
+- **Clean task environment**, in Settings or `RUNRAIL_CLEAN_TASK_ENV=true`:
+  tasks and services start with only `PATH`, home, temp and locale (and the
+  Windows system variables), your variables and secrets, and the names in
+  `RUNRAIL_TASK_ENV_PASS_THROUGH`. Off by default; on in the Docker image.
 - **Sign-in, with no passwords.** `runrail serve` prints a link that signs
   your browser in and opens it for you; `runrail token` prints it again and
   `runrail token --reset` replaces it, signing every browser out. The token
@@ -37,7 +72,9 @@ column.
   that changed as they were and as they are. A workflow's page has a History
   panel with the same entries for it and its tasks. Values of variables and
   secrets, environment values and tokens are never written to it, and a
-  webhook is kept as its host. Entries cannot be edited, are read with
+  webhook is kept as its host. Where a variable or secret is available, and
+  the project it belongs to, are recorded by name, and a value that is a
+  reference to a secret is shown as the reference. Entries cannot be edited, are read with
   `full` access (`GET /api/change-log`,
   `GET /api/workflows/{id}/history`), and are kept for a year; Settings or
   `RUNRAIL_CHANGE_LOG_DAYS` changes that.
@@ -61,6 +98,18 @@ column.
 - **Below full access, webhook addresses and environment values are not
   shown.** A `read` or `run` token sees a webhook as its host only and
   environment variable names without their values.
+- **Below full access, the values of plain variables are not shown
+  either**, in `GET /api/variables`. Names still are.
+- **A reference to a secret is refused in a task's or a service's
+  command**, paths and parameters, when saved and again when started: a
+  command line is visible in the machine's process list. Read the secret
+  from the environment there.
+- **In the Docker image, tasks no longer inherit the container's whole
+  environment.** If a task relied on a variable passed to the container
+  (a proxy setting, say), name it in `RUNRAIL_TASK_ENV_PASS_THROUGH`, save
+  it as a variable in Settings, or set `RUNRAIL_CLEAN_TASK_ENV=false`.
+- **A test message to a webhook kept in a secret says "Delivered"** without
+  naming the host, and `url_host` in the API's answer is null.
 - **The container runs as an ordinary user**, not root, with a health check.
   A data volume made by an earlier image belongs to root; hand it over once
   with

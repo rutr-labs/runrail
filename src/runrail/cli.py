@@ -62,6 +62,9 @@ def _apply_yaml(file: Path) -> None:
     for verb in ("created", "updated"):
         for wf_name in summary[verb]:
             typer.echo(f"{verb}: {wf_name}")
+    # Said, not refused: the file is applied, and this is what to add.
+    for line in summary.get("missing", []):
+        typer.echo(f"missing: {line}")
 
 
 def _import_source(source: Path) -> None:

@@ -6,6 +6,12 @@ upsert keyed on the workflow's `key` — written into every export, so a file
 applied after a rename in the UI updates that workflow (renaming it back) rather
 than creating a duplicate — and on its name when a file has no key. Tasks
 present in the file are created/updated, tasks missing from it are removed.
+
+Each workflow and service is exported with `needs`: the names of the
+variables and secrets it is started with or refers to. Names only, since a
+secret's value never goes into a file. An apply reads them back and reports
+the ones this machine does not have, without refusing the file: the workflow
+is there, and says what to add before it will run as it did.
 """
 
 import re
@@ -77,6 +83,9 @@ def export_workflows(db: Session, name: str | None = None) -> dict[str, Any]:
     projects = {p.id: p.name for p in db.scalars(select(Project))}
     environments = {e.id: e.name for e in db.scalars(select(Environment))}
     workflow_names = dict(db.execute(select(Workflow.id, Workflow.name)).all())
+    snapshot = variables.load(db)
+    environment_values = dict(db.execute(select(Environment.id, Environment.env_vars_json)).all())
+    project_environments = dict(db.execute(select(Project.id, Project.default_environment_id)).all())
 
     exported = []
     for workflow in workflows:
@@ -112,6 +121,19 @@ def export_workflows(db: Session, name: str | None = None) -> dict[str, Any]:
                 entry["environment"] = environments.get(task.environment_id)
             tasks.append(entry)
         item["tasks"] = tasks
+        needs = _needs(
+            snapshot, [variables.Target(workflow_id=workflow.id,
+                                        project_id=task.project_id or workflow.project_id)
+                       for task in workflow.tasks] or [variables.Target.of(workflow)],
+            [workflow.notify_webhook_url,
+             *(value for environment_id in {
+                 workflow.default_environment_id,
+                 project_environments.get(workflow.project_id),
+                 *(task.environment_id for task in workflow.tasks),
+                 *(project_environments.get(task.project_id) for task in workflow.tasks)}
+               for value in (environment_values.get(environment_id) or {}).values())])
+        if needs:
+            item["needs"] = needs
         exported.append(item)
     data: dict[str, Any] = {"workflows": exported}
     if not name:
@@ -128,18 +150,49 @@ def export_workflows(db: Session, name: str | None = None) -> dict[str, Any]:
             data["projects"] = project_rows
         if environment_rows:
             data["environments"] = environment_rows
-        services = [_export_service(service, projects, environments)
-                    for service in db.scalars(select(Service).order_by(Service.name))]
+        services = []
+        for service in db.scalars(select(Service).order_by(Service.name)):
+            entry = _export_service(service, projects, environments)
+            needs = _needs(snapshot, [variables.Target.of(service)], [
+                service.notify_webhook_url, *(service.env_vars_json or {}).values(),
+                *(environment_values.get(service.environment_id) or {}).values()])
+            if needs:
+                entry["needs"] = needs
+            services.append(entry)
         if services:
             data["services"] = services
         # Plain variables only. A secret's value never goes into a file; the
-        # database (and a backup made with the key) carries those.
-        variable_rows = [_compact({"name": v.name, "value": v.value, "description": v.description})
-                         for v in db.scalars(select(Variable).where(Variable.secret.is_(False))
-                                             .order_by(Variable.name))]
+        # database (and a backup made with the key) carries those, and the
+        # `needs` of each workflow and service names the ones it uses.
+        service_names = dict(db.execute(select(Service.id, Service.name)).all())
+        place_names = {"projects": projects, "workflows": workflow_names, "services": service_names}
+        variable_rows = []
+        for v in db.scalars(select(Variable).where(Variable.secret.is_(False))
+                            .order_by(Variable.project_id.is_not(None), Variable.name, Variable.id)):
+            row = _compact({"name": v.name, "value": v.value, "description": v.description,
+                            "project": projects.get(v.project_id)})
+            if v.project_id is None and not v.everything:
+                # By name, like everything else that points at another row.
+                row["available_to"] = {
+                    kind: sorted(names[i] for i in (v.places_json or {}).get(kind) or [] if i in names)
+                    for kind, names in place_names.items()}
+            variable_rows.append(row)
         if variable_rows:
             data["variables"] = variable_rows
     return data
+
+
+def _needs(snapshot: variables.Snapshot, targets: list[variables.Target],
+           values: list[Any]) -> dict[str, list[str]]:
+    """The names of the variables and secrets these targets are started
+    with, and of the secrets the given stored values refer to."""
+    found: dict[str, set[str]] = {"variables": set(), "secrets": set()}
+    for target in targets:
+        for entry in snapshot.chosen(target):
+            found["secrets" if entry.secret else "variables"].add(entry.name)
+    for value in values:
+        found["secrets"].update(variables.references(value))
+    return {kind: sorted(names) for kind, names in found.items() if names}
 
 
 def _export_environment(environment: Environment) -> dict[str, Any]:
@@ -260,11 +313,8 @@ def _apply(db: Session, data: dict[str, Any]) -> dict[str, list[str]]:
     sections = (entries, services, projects, environments, variable_entries)
     if not all(isinstance(section, list) for section in sections) or not any(sections):
         raise ValueError("File must contain a top-level 'workflows' or 'services' list")
-    summary: dict[str, list[str]] = {"created": [], "updated": []}
+    summary: dict[str, list[str]] = {"created": [], "updated": [], "missing": []}
     applied: list[tuple[Workflow, dict[str, Any]]] = []
-    for entry in variable_entries:
-        outcome, var_name = _apply_variable(db, entry)
-        summary.setdefault(outcome, []).append(f"variable {var_name}")
     # Dependencies first, so the workflows and services below can name them.
     for entry in environments:
         created, env_name = _apply_environment(db, entry)
@@ -383,15 +433,75 @@ def _apply(db: Session, data: dict[str, Any]) -> dict[str, list[str]]:
     for entry in services:
         created, name = _apply_service(db, entry)
         summary["created" if created else "updated"].append(f"service {name}")
+    # Variables last: one may belong to a project, or be limited to workflows
+    # and services, that this same file has just made. Listed first all the
+    # same, as they are in the file.
+    outcomes: dict[str, list[str]] = {}
+    for entry in variable_entries:
+        outcome, var_name = _apply_variable(db, entry, summary["missing"])
+        outcomes.setdefault(outcome, []).append(f"variable {var_name}")
+    for outcome, lines in outcomes.items():
+        summary[outcome] = lines + summary.get(outcome, [])
+    summary["missing"] += _missing(db, data)
+    if not summary["missing"]:
+        del summary["missing"]  # nothing to say: the summary reads as it always has
     db.commit()
     if variable_entries:
         variables.invalidate()
     return summary
 
 
-def _apply_variable(db: Session, entry: dict[str, Any]) -> tuple[str, str]:
-    """A plain variable from the file, created or updated by name. One that
-    names an existing secret is skipped: a file cannot show or replace it."""
+def _missing(db: Session, data: dict[str, Any]) -> list[str]:
+    """What the file's workflows, services and environments need that this
+    machine does not have: a line each, naming the variable or secret. From
+    each entry's `needs` and from the references in its values, so a file
+    written by hand is covered too."""
+    have: dict[int | None, set[str]] = {}
+    for name, project_id in db.execute(select(Variable.name, Variable.project_id)):
+        have.setdefault(project_id, set()).add(name.upper())
+    projects = {name: project_id for project_id, name in db.execute(select(Project.id, Project.name))}
+    lines: list[str] = []
+
+    def check(owner: str, project: Any, needs: Any, values: list[Any]) -> None:
+        wanted: dict[str, str] = {}
+        if isinstance(needs, dict):
+            for kind, noun in (("variables", "variable"), ("secrets", "secret")):
+                for name in needs.get(kind) or []:
+                    if isinstance(name, str):
+                        wanted[name] = noun
+        for value in values:
+            for name in variables.references(value):
+                wanted[name] = "secret"
+        here = have.get(None, set()) | have.get(projects.get(project), set())
+        for name, noun in sorted(wanted.items()):
+            if name.upper() not in here:
+                lines.append(f"{owner} needs the {noun} {name}, which is not set on this machine")
+
+    def values_of(entry: dict) -> list[Any]:
+        env_vars = entry.get("env_vars")
+        return [entry.get("notify_webhook_url"),
+                *(env_vars.values() if isinstance(env_vars, dict) else [])]
+
+    for entry in data.get("environments") or []:
+        check(f"environment {entry.get('name')}", None, None, values_of(entry))
+    for entry in data.get("workflows") or []:
+        check(f"workflow {entry.get('name')}", entry.get("project"), entry.get("needs"),
+              values_of(entry))
+    for entry in data.get("services") or []:
+        check(f"service {entry.get('name')}", entry.get("project"), entry.get("needs"),
+              values_of(entry))
+    return list(dict.fromkeys(lines))
+
+
+def _apply_variable(db: Session, entry: dict[str, Any], notes: list[str]) -> tuple[str, str]:
+    """A plain variable from the file, created or updated by name (within its
+    project, when the file gives one). One that names an existing secret is
+    skipped: a file cannot show or replace it.
+
+    `available_to` names projects, workflows and services. A name this
+    machine does not have is left out and said in `notes`: the variable is
+    then available to less, never to more. Without `available_to`, a new
+    variable is available to everything and an existing one is left as it is."""
     if not isinstance(entry, dict):
         raise ValueError("Each entry under 'variables' must be a mapping with a name and a value")
     try:
@@ -400,19 +510,40 @@ def _apply_variable(db: Session, entry: dict[str, Any]) -> tuple[str, str]:
                                       secret=False)
     except variables.VariableError as exc:
         raise ValueError(f"Variable {entry.get('name')!r}: {exc}") from None
-    row = db.scalar(select(Variable).where(func.upper(Variable.name) == name.upper()))
+    project_id = _resolve(db, Project, entry.get("project"), "project")
+    label = f"{name} (project {entry['project']})" if project_id else name
+    row = db.scalar(select(Variable).where(
+        func.upper(Variable.name) == name.upper(),
+        Variable.project_id.is_(None) if project_id is None else Variable.project_id == project_id))
     if row is not None and row.secret:
-        return "skipped", f"{name} (a secret has that name)"
+        return "skipped", f"{label} (a secret has that name)"
     created = row is None
     if created:
-        row = Variable(name=name, secret=False, value=value)
+        row = Variable(name=name, secret=False, value=value, project_id=project_id, everything=True)
         db.add(row)
     else:
         row.value = value
     if "description" in entry:
         row.description = (str(entry.get("description") or "")).strip() or None
+    wanted = entry.get("available_to")
+    if wanted is not None and project_id is None:
+        if not isinstance(wanted, dict):
+            raise ValueError(f"Variable {name!r}: available_to must list projects, workflows "
+                             "and services by name")
+        places: dict[str, list[int]] = {}
+        for kind, model in variables.PLACES.items():
+            names = wanted.get(kind) or []
+            if not isinstance(names, list):
+                raise ValueError(f"Variable {name!r}: available_to.{kind} must be a list of names")
+            ids = dict(db.execute(select(model.name, model.id).where(model.name.in_(names))).all())
+            places[kind] = sorted(ids.values())
+            for gone in names:
+                if gone not in ids:
+                    notes.append(f"variable {name} is limited to the {kind[:-1]} {gone}, "
+                                 "which is not on this machine")
+        row.everything, row.places_json = False, places
     db.flush()
-    return ("created" if created else "updated"), name
+    return ("created" if created else "updated"), label
 
 
 def _apply_environment(db: Session, entry: dict[str, Any]) -> tuple[bool, str]:

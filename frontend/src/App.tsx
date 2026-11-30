@@ -55,6 +55,8 @@ import { LatestReportPanel, ReportPanel } from './components/ReportPanel';
 import { LatestReportMeta } from './components/ReportPanel';
 import { ShareRunModal } from './components/ShareRunModal';
 import { LogSearch } from './components/LogSearch';
+import { EnvVarsInput, WebhookInput } from './components/SecretOffer';
+import { receivedNames } from './secrets';
 import { RunNotes, RunNotesIndicator, useRunNotesSummary } from './components/RunNotes';
 import { TrendSpark, useTaskDurations } from './components/TrendSpark';
 import { TaskDurationSeries } from './components/TrendSpark';
@@ -1140,8 +1142,8 @@ function WebhookTest({ workflow }: { workflow: Workflow }) {
       {r && (typeof r === 'string'
         ? <small className="webhook-test-result is-bad">{r}</small>
         : r.ok
-          ? <small className="webhook-test-result is-ok">Delivered to {r.url_host}.</small>
-          : <small className="webhook-test-result is-bad">{r.url_host} answered: {r.error}</small>)}
+          ? <small className="webhook-test-result is-ok">{r.url_host ? `Delivered to ${r.url_host}.` : 'Delivered.'}</small>
+          : <small className="webhook-test-result is-bad">{r.url_host ? `${r.url_host} answered: ${r.error}` : r.error}</small>)}
       {!r && workflow.webhook_error && (
         <small className="webhook-test-result is-bad">Last delivery failed: {workflow.webhook_error}</small>
       )}
@@ -2264,6 +2266,7 @@ function TaskRunCard({ group, index, trend, openByDefault, console: fixed = fals
     collapsible && (openByDefault || index === 1 || final.status === 'failed' || final.status === 'running'));
   const many = runs.length > 1;
 
+  const received = group.attempts.length ? receivedNames(task.received_json) : null;
   const gate = group.gates[group.gates.length - 1];
   const gateNote = gate && (gate.approved_at || gate.approval_note)
     ? [gate.status === 'rejected' ? 'Rejected' : 'Approved',
@@ -2297,6 +2300,13 @@ function TaskRunCard({ group, index, trend, openByDefault, console: fixed = fals
       </button>
       {gateNote && group.attempts.length > 0 && (
         <div className="run-task-gate">Approval · {gateNote}</div>
+      )}
+      {received && (
+        <div className="run-task-gate run-task-received" title="The variables and secrets this attempt was started with. Names only: values are never recorded.">
+          Received ·{' '}
+          {received.variables.map(name => <code key={`v-${name}`}>{name}</code>)}
+          {received.secrets.map(name => <code key={`s-${name}`} className="is-secret"><Lock size={9} aria-label="secret" /> {name}</code>)}
+        </div>
       )}
       {(open || fixed) && collapsible && (
         <div className="log-area">
@@ -2670,7 +2680,7 @@ function EnvironmentModal({ onClose, done }: { onClose: () => void; done: () => 
             <FilePicker value={executable} onChange={setExecutable} label={kind === 'conda' ? 'Conda executable' : 'Python executable'} placeholder={kind === 'conda' ? 'Optional if conda is on PATH' : 'Required, e.g. /project/.venv/bin/python'} />
           </>
         )}
-        <label className="field"><span>Environment variables <em>JSON, optional</em></span><textarea name="vars" placeholder={'{"API_MODE": "production"}'} /></label>
+        <label className="field"><span>Environment variables <em>JSON, optional</em></span><EnvVarsInput name="vars" format="json" defaultValue="" placeholder={'{"API_MODE": "production"}'} /><small>A value can come from a secret: <code>{'{{ secrets.NAME }}'}</code></small></label>
         <label className="field"><span>Description <em>Optional</em></span><input name="description" placeholder="What is this environment for?" /></label>
         <div className="modal-actions">
           <CancelButton />
@@ -2717,7 +2727,7 @@ function EditEnvironmentModal({ env, onClose, done }: { env: Env; onClose: () =>
         <FilePicker value={executable} onChange={setExecutable} label={env.managed ? 'Base Python executable' : kind === 'conda' ? 'Conda executable' : 'Python executable'} placeholder={env.managed ? 'Optional — uses the previous base Python' : 'Required executable path'} />
         {env.managed && <label className="field"><span>Libraries <em>One pip requirement per line</em></span><textarea name="packages" defaultValue={(env.packages_json || []).join('\n')} /></label>}
         {env.build_log && <details><summary>Latest build log</summary><pre className="code-input" style={{ maxHeight: 180, overflow: 'auto' }}>{env.build_log}</pre></details>}
-        <label className="field"><span>Environment variables <em>JSON, optional</em></span><textarea name="vars" defaultValue={env.env_vars_json ? JSON.stringify(env.env_vars_json, null, 2) : ''} placeholder={'{"API_MODE": "production"}'} /></label>
+        <label className="field"><span>Environment variables <em>JSON, optional</em></span><EnvVarsInput name="vars" format="json" defaultValue={env.env_vars_json ? JSON.stringify(env.env_vars_json, null, 2) : ''} placeholder={'{"API_MODE": "production"}'} /><small>A value can come from a secret: <code>{'{{ secrets.NAME }}'}</code></small></label>
         <label className="field"><span>Description <em>Optional</em></span><input name="description" defaultValue={env.description || ''} placeholder="What is this environment for?" /></label>
         <div className="modal-actions">
           <CancelButton />
@@ -3096,7 +3106,7 @@ function EditWorkflowModal({ w, onClose, done }: { w: Workflow; onClose: () => v
         </div>
         <div className="field-row">
           <label className="field"><span>Failure webhook <em>Optional — Slack/Teams URL</em></span>
-            <input name="webhook" defaultValue={w.notify_webhook_url || ''} placeholder="https://hooks.slack.com/…" />
+            <WebhookInput name="webhook" defaultValue={w.notify_webhook_url || ''} hint={`${w.name} webhook`} placeholder="https://hooks.slack.com/…" />
             <small>Notified on first failure and on recovery.</small>
             <WebhookTest workflow={w} />
           </label>

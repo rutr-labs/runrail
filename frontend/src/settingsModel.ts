@@ -22,6 +22,8 @@ export interface SettingValues {
   worker_concurrency: number;
   task_parallelism: number;
   code_tracking: CodeTracking;
+  clean_task_env: boolean;
+  task_env_pass_through: string[];
   paused: boolean;
 }
 
@@ -379,10 +381,32 @@ export interface VariableRow {
   description: string | null;
   /** Why a secret is not reaching tasks (it does not decrypt), or null. */
   problem: string | null;
-  /** Environments and services whose own variable of this name wins. */
+  /** Projects, environments and services whose own variable of this name wins. */
   overridden_in: string[];
+  /** Set, this is that project's own variable. */
+  project_id: number | null;
+  project: string | null;
+  available_to: AvailableTo;
+  /** Where a value refers to this secret as {{ secrets.NAME }}. */
+  referred_in: string[];
+  /** When a task or service was last started with it, and the run if it was a task. */
+  last_received_at: string | null;
+  last_received_run_id: number | null;
   created_at: string; updated_at: string;
 }
+
+/** Where a variable goes: every task and service, or only the chosen ones. */
+export interface AvailableTo { everything: boolean; projects: number[]; workflows: number[]; services: number[] }
+export interface Place { id: number; name: string }
+export type PlaceKind = 'projects' | 'workflows' | 'services';
+export type Places = Record<PlaceKind, Place[]>;
+export const PLACE_KINDS: { kind: PlaceKind; title: string; one: string }[] = [
+  { kind: 'projects', title: 'Projects', one: 'project' },
+  { kind: 'workflows', title: 'Workflows', one: 'workflow' },
+  { kind: 'services', title: 'Services', one: 'service' },
+];
+export const EVERYTHING: AvailableTo = { everything: true, projects: [], workflows: [], services: [] };
+export const NOWHERE: AvailableTo = { everything: false, projects: [], workflows: [], services: [] };
 
 export interface SecretsKey {
   source: 'file' | 'environment' | null;
@@ -390,7 +414,7 @@ export interface SecretsKey {
   id: string | null; problem: string | null;
 }
 
-export interface VariablesResponse { variables: VariableRow[]; key: SecretsKey }
+export interface VariablesResponse { variables: VariableRow[]; key: SecretsKey; places: Places }
 
 /** What a secret looks like wherever RunRail shows output. */
 export const MASK = '••••••';
@@ -420,12 +444,42 @@ export function secretValueProblem(value: string, secret: boolean): string | nul
   return null;
 }
 
+const listed = (items: string[]) => items.length <= 1 ? items.join('')
+  : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+
 /** "Overridden by environment prod and service api" — where this value does not apply. */
 export function overrideLine(where: string[]): string | null {
-  if (where.length === 0) return null;
-  const list = where.length === 1 ? where[0]
-    : `${where.slice(0, -1).join(', ')} and ${where[where.length - 1]}`;
-  return `Overridden by ${list}`;
+  return where.length === 0 ? null : `Overridden by ${listed(where)}`;
+}
+
+/** Where a row is available, in a few words: "Everything", "project etl and
+ *  workflow nightly", or that nothing gets it unless a value refers to it. */
+export function availableLine(row: Pick<VariableRow, 'project' | 'project_id' | 'available_to' | 'secret'>, places: Places): string {
+  if (row.project_id != null) return `Project ${row.project ?? '?'} only`;
+  if (row.available_to.everything) return 'Everything';
+  const names = PLACE_KINDS.flatMap(({ kind, one }) => row.available_to[kind]
+    .map(id => places[kind].find(place => place.id === id)?.name)
+    .filter((name): name is string => name != null)
+    .map(name => `${one} ${name}`));
+  if (names.length > 0) return listed(names);
+  return row.secret ? 'Only where a value refers to it' : 'Nothing yet';
+}
+
+/** "Referred to by service api's alerts and the default webhook", or null. */
+export function referredLine(where: string[]): string | null {
+  return where.length === 0 ? null : `Referred to by ${listed(where)}`;
+}
+
+/** When something was last started with it. */
+export function receivedLine(row: Pick<VariableRow, 'last_received_at' | 'last_received_run_id'>, now = Date.now()): string {
+  if (!row.last_received_at) return 'Not received by anything yet';
+  const by = row.last_received_run_id != null ? `run #${row.last_received_run_id}` : 'a service';
+  return `Last received ${timeAgo(row.last_received_at, now)}, by ${by}`;
+}
+
+/** The names a pass-through field holds: split on commas and spaces, each once. */
+export function parseNames(text: string): string[] {
+  return [...new Set(text.split(/[,\s]+/).map(name => name.trim()).filter(Boolean))];
 }
 
 /** Where the key that encrypts secrets lives, in a sentence. */

@@ -13,6 +13,7 @@ cache a couple of seconds old, so a hot loop costs nothing and a separate
 the cache in its own process at once.
 """
 
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -58,12 +59,19 @@ class Definition:
         return f"RUNRAIL_{self.env.upper()}" if self.env else None
 
 
+#: {{ secrets.NAME }}: the address is kept in a secret and read when an alert
+#: goes out (runrail.variables.resolve), so there is no URL here to check yet.
+_SECRET_REFERENCE = re.compile(r"\{\{\s*secrets\.[A-Za-z_][A-Za-z0-9_]*\s*\}\}")
+
+
 def _optional_url(value: Any) -> str | None:
     if value in (None, ""):
         return None
     if not isinstance(value, str):
         raise ValueError("must be an http(s) URL")
     value = value.strip()
+    if _SECRET_REFERENCE.search(value):
+        return value
     parts = urlsplit(value)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError("must be an http(s) URL with a host")
@@ -128,6 +136,27 @@ def _quiet_hours(value: Any) -> dict | None:
 CODE_TRACKING = ("auto", "files", "off")
 
 
+_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_()]*")
+
+
+def _names(value: Any) -> list[str]:
+    """Environment variable names, from a list or from text split on commas
+    and spaces (which is how RUNRAIL_TASK_ENV_PASS_THROUGH is written)."""
+    if value in (None, ""):
+        return []
+    if isinstance(value, str):
+        value = [part for part in re.split(r"[,\s]+", value) if part]
+    if not isinstance(value, list) or not all(isinstance(name, str) for name in value):
+        raise ValueError("must be a list of environment variable names")
+    names = list(dict.fromkeys(name.strip() for name in value if name.strip()))
+    for name in names:
+        if not _ENV_NAME.fullmatch(name):
+            raise ValueError(f"{name!r} is not an environment variable name")
+        if name.upper() in ("RUNRAIL_SECRETS_KEY", "RUNRAIL_TOKEN"):
+            raise ValueError(f"{name} is RunRail's own and is never passed to tasks")
+    return names
+
+
 def _code_tracking(value: Any) -> str:
     if value not in CODE_TRACKING:
         raise ValueError(f"must be one of {', '.join(CODE_TRACKING)}")
@@ -161,6 +190,15 @@ DEFINITIONS: tuple[Definition, ...] = (
     Definition("code_tracking", "code_tracking", "auto", _code_tracking, "Code tracking",
                "Applies to tasks that start after the change. Code already recorded is "
                "kept with its runs."),
+    Definition("clean_task_env", "clean_task_env", False, _flag, "Clean task environment",
+               "Tasks and services start with only what a program needs to run (PATH, home, "
+               "temp and locale), your variables and secrets, and the names listed to pass "
+               "through, instead of everything in RunRail's own environment. Applies to "
+               "what starts after the change."),
+    Definition("task_env_pass_through", "task_env_pass_through", [], _names, "Pass through",
+               "Names from RunRail's own environment that tasks and services still get "
+               "when the clean task environment is on.",
+               from_env=_names),
     Definition("paused", None, False, _flag, "Paused",
                "While paused nothing new starts: queued runs wait, services are not "
                "started, and alerts about missed schedules and deadlines are held. "

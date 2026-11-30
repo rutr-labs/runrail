@@ -101,6 +101,7 @@ export const changeWho = (entry: Pick<Change, 'who' | 'action'>): string =>
 
 const FIELD_LABELS: Record<string, string> = {
   after: 'Runs after', approval_prompt: 'Approval prompt', auto_pause_failures: 'Pause after failures',
+  available_to: 'Available to', clean_task_env: 'Clean task environment', task_env_pass_through: 'Pass through',
   backup_made: 'Backup made', base_executable: 'Base Python', change_log_days: 'Keep the change log for',
   code_tracking: 'Code tracking', conda_env: 'Conda environment', cwd: 'Working folder',
   default_environment: 'Default environment', depends_on: 'Depends on', enabled: 'Enabled',
