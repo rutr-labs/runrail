@@ -299,18 +299,44 @@ An environment variable pins a setting: the page shows it locked and names the v
 | `RUNRAIL_SSL_CERTFILE` / `RUNRAIL_SSL_KEYFILE` | unset; a certificate and its key, to serve HTTPS directly |
 | `RUNRAIL_SECRETS_KEY` | unset; the key secrets are encrypted with, instead of `$RUNRAIL_HOME/secrets.key` |
 | `RUNRAIL_CODE_TRACKING` | unset (the Settings choice, `auto` by default); `auto`, `files` or `off` |
+| `RUNRAIL_CLEAN_TASK_ENV` | unset (the Settings choice, off by default; on in the Docker image); `true` starts tasks and services with only the basics, your variables and secrets |
+| `RUNRAIL_TASK_ENV_PASS_THROUGH` | unset; names tasks still inherit when the clean task environment is on, comma-separated |
 
 Schedules evaluate in each workflow's own timezone, so "daily at 9:00" stays 9:00 on that workflow's clock across DST. The UI shows occurrences in yours.
 
 ### Variables and secrets
 
-Settings also holds **variables and secrets** that every task and service gets as environment variables: a database host, a folder, an API token. Your scripts read them the usual way — `$NAME` in a shell, `%NAME%` in a Windows command, `os.environ["NAME"]` in Python or a notebook — so nothing in them changes. An environment's or a service's own variables win over these when both set the same name.
+Settings also holds **variables and secrets** that tasks and services get as environment variables: a database host, a folder, an API token. Your scripts read them the usual way — `$NAME` in a shell, `%NAME%` in a Windows command, `os.environ["NAME"]` in Python or a notebook — so nothing in them changes.
 
 ![Variables and secrets](https://raw.githubusercontent.com/rutr-labs/runrail/main/docs/img/11-variables.webp)
 
 A secret is shown only while you type it. It is stored encrypted, and its value is replaced with `••••••` wherever RunRail writes or shows output: task and service logs, the notebooks papermill writes, rendered reports, recorded commands and errors, log search. Logs written before a secret was added are masked when they are read. Masking catches the exact value (and its JSON-escaped form), not a piece or an encoding of it.
 
 The key lives in `$RUNRAIL_HOME/secrets.key`, readable only by your user; on Windows it is also locked to your Windows account. `RUNRAIL_SECRETS_KEY` supplies it instead (`runrail secrets-key` prints the current one). The encryption protects the database file and its backups. It does not protect against code running as your user, which can read the key just as RunRail does.
+
+**Where each one goes.** A variable or secret is available to everything, or only to the projects, workflows and services you choose. Adding a secret asks you to choose; "Everything" is one click. Ones saved before 0.10.0 stay available to everything. This keeps a secret out of environments that have no use for it, so a script that prints its environment, or a dependency that collects it, cannot leak what it was never given. It is a guard against accidents, not a wall between workflows: tasks run as the user who owns RunRail's data folder, and a task that sets out to read the database and the key can. Masking does not depend on it. Every secret is hidden in all output, wherever it is available.
+
+**Project variables.** A project can have variables and secrets of its own, which only its workflows and services get. When the same name is set in more than one place, the most specific wins: global, then the project's, then the environment's, then the service's. The list in Settings says where a value is overridden.
+
+**Referring to a secret.** A value in an environment's or a service's variables, and a webhook address (a workflow's, a service's, or the default), can take its value from a secret:
+
+```
+PGPASSWORD={{ secrets.DB_PASSWORD }}
+DATABASE_URL=postgres://app:{{ secrets.DB_PASSWORD }}@db.internal/app
+```
+
+RunRail stores and shows the reference, and reads the secret when the task or service starts or the alert goes out. If the secret is missing, the start fails and says which one. A reference works wherever it is written, whatever the secret's own "available to" says, so a secret that is only ever referred to can be available to nothing on its own. Where a plain value looks like a credential (any webhook address, or a variable called something like `API_TOKEN`), the form offers **Move to a secret**, which saves the secret and leaves a reference in its place. References are refused in task and service commands, because a command line is visible in the machine's process list; read the secret from the environment there.
+
+**What a run received.** Each task on a run's page lists the names of the variables and secrets it was started with. Names only; values are never recorded. Each secret in Settings shows where it is available, where it is referred to, and when something last received it.
+
+**Exports.** `runrail export` writes, for each workflow and service, the names it needs under `needs`. A secret's value never goes into a file. `runrail apply` and a restore from Settings report the names this machine does not have, and apply the rest:
+
+```
+created: nightly
+missing: workflow nightly needs the secret DB_PASSWORD, which is not set on this machine
+```
+
+**A clean task environment.** By default a task inherits everything in the environment RunRail was started in. Turn on **Clean task environment** in Settings (or set `RUNRAIL_CLEAN_TASK_ENV=true`) and tasks and services get only what a program needs to start (`PATH`, home, temp and locale; on Windows the system variables too), your variables and secrets, and the names you list to pass through (`RUNRAIL_TASK_ENV_PASS_THROUGH=HTTPS_PROXY,SSL_CERT_FILE`). The Docker image has it on.
 
 ### Backups
 
@@ -325,7 +351,8 @@ Secrets travel inside the database, encrypted; the key stays out of a backup unl
 - Work runs on a single machine. Plenty happens in parallel there, but there are no remote workers.
 - SQL tasks run against SQLite only.
 - Services are managed by `runrail serve` or `runrail worker`. `runrail api` on its own shows them but starts and stops nothing, and the Services page says so.
-- Variables set on an environment or a service are stored as plain text. Put anything secret in Settings → Variables & secrets, where it is encrypted and masked.
+- Variables set on an environment or a service are stored as plain text. Keep anything secret in Settings → Variables & secrets, where it is encrypted and masked, and refer to it as `{{ secrets.NAME }}`.
+- Choosing where a secret is available guards against accidental exposure. It does not stop a task that goes looking: tasks run as the user who owns the data folder.
 - Log search is a bounded grep rather than an index. Every limit is capped and the response says which cap it hit, so a partial answer never looks like a complete one.
 - Missed-run history is recomputed from the current schedule, so editing a cron expression redraws the past under the new one.
 

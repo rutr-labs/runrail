@@ -55,7 +55,20 @@ HTTPS proxy in front. RunRail warns when it is reachable over plain HTTP.
 
 **Secrets.** Secrets are encrypted at rest and masked in logs, notebooks
 and reports. Below `full` access, webhook addresses and the values of
-environment variables are not shown.
+variables and environment variables are not shown.
+
+- A value can refer to a secret as `{{ secrets.NAME }}`. The reference is
+  what is stored and returned by the API; the secret is read when the value
+  is used. References are refused in commands, which are visible in the
+  process list.
+- A secret can be limited to chosen projects, workflows and services. Only
+  those are started with it. Every secret is masked in all output, whether
+  or not the task that printed it was given it.
+- A run records the names of the variables and secrets each task was
+  started with, never their values.
+- With the clean task environment on (the default in the container image),
+  tasks and services inherit only the basics from RunRail's own environment
+  rather than all of it.
 
 **What sign-in does not do.**
 
@@ -65,6 +78,14 @@ environment variables are not shown.
   folder, including the database and the secrets key. RunRail does not
   sandbox tasks; run it as a dedicated user with only the access your
   workflows need.
+- Limiting a secret to chosen workflows is a guard against accidental
+  exposure: a script that prints its environment, or a dependency that
+  collects environment variables, cannot leak a secret it was never given.
+  It is not a security boundary between workflows. Because tasks run as the
+  user that owns the data folder, a task written to read the database and
+  the secrets key can obtain any secret. Where workflows must not be able to
+  read each other's secrets, run them under separate RunRail installs and
+  separate OS users.
 - A `read` token can see task commands and logs. Keep credentials in secrets,
   not in commands.
 - The container image runs as an unprivileged user, not root.
