@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from runrail import access
+from runrail import access, changelog
 from runrail.api.access import read_cookie, session_cookie
 from runrail.api.crud import get_or_404
 from runrail.config import get_settings
@@ -70,6 +70,10 @@ def _status(request: Request) -> dict:
     }
 
 
+def _when(moment) -> str | None:
+    return _aware(moment).isoformat() if moment else None
+
+
 def _token_out(row: AccessToken) -> dict:
     return {"id": row.id, "name": row.name, "scope": row.scope, "hint": row.hint,
             "created_at": _aware(row.created_at), "expires_at": _aware(row.expires_at),
@@ -91,6 +95,10 @@ def sign_in(body: SignIn, request: Request, response: Response, db: Session = De
     principal = access.resolve_token(db, body.token)
     if principal is None:
         _recent_failures(address, add=True)
+        # The address it came from and nothing of what was tried. The limit
+        # above also bounds how many of these one address can write.
+        changelog.record(db, "sign-in failed", "access", who=changelog.NOBODY,
+                         after={"address": address})
         raise HTTPException(401, "That token is not valid. Run 'runrail token' for a new link.")
     value = access.start_session(db, principal)
     response.headers.append("set-cookie", session_cookie(request.scope, value))
@@ -119,11 +127,17 @@ def create_token(body: TokenIn, db: Session = Depends(get_db)):
         row, value = access.create_token(db, body.name, body.scope, body.expires_in_days)
     except access.AccessError as exc:
         raise HTTPException(422, str(exc)) from None
+    changelog.record(db, "token made", "token", thing_id=row.id, name=row.name,
+                     after={"scope": row.scope, "expires_at": _when(row.expires_at)})
     return {**_token_out(row), "token": value}
 
 
 @router.delete("/access/tokens/{token_id}", status_code=204)
 def revoke_token(token_id: int, db: Session = Depends(get_db)):
     """Revoke a token. Browsers that signed in with it are signed out too."""
-    db.delete(get_or_404(db, AccessToken, token_id))
+    row = get_or_404(db, AccessToken, token_id)
+    token_name, scope = row.name, row.scope
+    db.delete(row)
     db.commit()
+    changelog.record(db, "token revoked", "token", thing_id=token_id, name=token_name,
+                     before={"scope": scope})

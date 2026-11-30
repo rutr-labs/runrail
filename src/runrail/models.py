@@ -309,6 +309,10 @@ class WorkflowRun(Base):
     # For a run started by chaining: the upstream run whose success started it.
     # A plain id, like alert_run_id: retention may delete that run first.
     triggered_by_run_id: Mapped[int | None] = mapped_column(Integer)
+    # Who started a run by hand: the owner or a token's name from the browser
+    # or API, the OS account for `runrail run`. Null for runs that started on
+    # a schedule or after another workflow, whose trigger already says so.
+    started_by: Mapped[str | None] = mapped_column(String(128))
     workflow: Mapped[Workflow] = relationship()
     task_runs: Mapped[list["TaskRun"]] = relationship(cascade="all, delete-orphan", back_populates="workflow_run")
     notes: Mapped[list["RunNote"]] = relationship(
@@ -656,3 +660,38 @@ class BrowserSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Change(Base):
+    """One entry in the change log: who changed what, when, and what it was
+    before. Written by runrail.changelog and by nothing else, and never
+    updated: there is no route that edits or deletes one, only the retention
+    pass that drops entries past their keep time.
+
+    `who` is a name as it was at the time (the owner, a token's name, or the
+    OS account for the CLI), and `token_id`, `thing_id` and `workflow_id` are
+    plain ids, not foreign keys: the entry has to outlive the token, the
+    workflow and anything else it mentions."""
+
+    __tablename__ = "change_log"
+    __table_args__ = (
+        Index("ix_change_log_kind_thing_id", "kind", "thing_id"),
+        # Ids order the log and page it, so one is never handed out twice.
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+    who: Mapped[str] = mapped_column(String(128))
+    token_id: Mapped[int | None] = mapped_column(Integer)
+    #: "api" for the browser or a script, "cli" for the runrail command.
+    source: Mapped[str] = mapped_column(String(8))
+    action: Mapped[str] = mapped_column(String(32))
+    kind: Mapped[str] = mapped_column(String(32))
+    thing_id: Mapped[int | None] = mapped_column(Integer)
+    thing_name: Mapped[str | None] = mapped_column(String(512))
+    #: The workflow an entry belongs to, for its History: set on the workflow's
+    #: own changes, its tasks' and its approvals.
+    workflow_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    #: Only the fields that changed, as they are shown: never a secret's value.
+    before: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    after: Mapped[dict[str, Any] | None] = mapped_column(JSON)

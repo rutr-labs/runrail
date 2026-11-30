@@ -18,6 +18,7 @@ export interface SettingValues {
   notify_events: string[];
   quiet_hours: QuietHours | null;
   retention_days: number | null;
+  change_log_days: number | null;
   worker_concurrency: number;
   task_parallelism: number;
   code_tracking: CodeTracking;

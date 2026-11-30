@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from runrail import notify, runtime_settings, system
+from runrail import changelog, notify, runtime_settings, system
 from runrail.api.ws import manager as ws_manager
 from runrail.db import get_db
 from runrail.models import now
@@ -48,12 +48,18 @@ def update_settings(values: dict[str, Any], db: Session = Depends(get_db)):
             runtime_settings.definition(key)
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from None
+    before = _setting_values(db, values)
     try:
         saved = runtime_settings.save(db, values)
     except runtime_settings.SettingLocked as exc:
         raise HTTPException(409, str(exc)) from None
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
+    old, new = changelog.difference(before, _setting_values(db, values))
+    if new:
+        changelog.record(db, "updated", "settings", name="Settings", before=old, after=new)
+    if "change_log_days" in values:
+        changelog.prune(db)
     # A retention figure applies now, not at the scheduler's next pass hours
     # away; the page follows the cleanup through /system/status.
     days = runtime_settings.current("retention_days")
@@ -61,6 +67,12 @@ def update_settings(values: dict[str, Any], db: Session = Depends(get_db)):
         system.cleanup.start(days)
     ws_manager.notify({"type": "system_updated"})
     return {"settings": saved, "event_kinds": list(runtime_settings.EVENT_KINDS)}
+
+
+def _setting_values(db: Session, keys) -> dict[str, Any]:
+    """The effective value of each of these settings, as stored."""
+    return {item["key"]: item["value"] for item in runtime_settings.describe(db)
+            if item["key"] in keys}
 
 
 @router.post("/settings/notify-test")
@@ -87,10 +99,13 @@ def set_paused(data: PauseIn, db: Session = Depends(get_db)):
     """Pause (or resume) everything new: queued runs wait and services are not
     started until resumed; what is executing finishes. The status reply says
     how much is still draining."""
+    was_paused = bool(_setting_values(db, {"paused"}).get("paused"))
     try:
         runtime_settings.save(db, {"paused": data.paused})
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
+    if was_paused != data.paused:
+        changelog.record(db, "paused" if data.paused else "resumed", "system", name="RunRail")
     ws_manager.notify({"type": "system_updated"})
     return system.status(db)
 

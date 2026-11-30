@@ -124,6 +124,10 @@ RULES: dict[str, str] = {
     "DELETE /api/services/{service_id}": FULL,
     "PUT /api/settings": FULL,
     "POST /api/settings/notify-test": FULL,
+    # The change log names who did what, so reading it is not for a token
+    # that only looks. There is no route that writes to it.
+    "GET /api/change-log": FULL,
+    "GET /api/workflows/{workflow_id}/history": FULL,
     "GET /api/system/retention-preview": FULL,
     "GET /api/system/backup": FULL,
     "GET /api/system/restore-points": FULL,

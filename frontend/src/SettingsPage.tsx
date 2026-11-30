@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react';
 import {
   Archive, Bell, BellOff, CalendarClock, Check, Copy, Cpu, Database, Download, ExternalLink, Eye,
-  EyeOff, FileArchive, FileCode2, HardDrive, KeyRound, Lock, Minus, Moon, Pause, Pencil, Play, Plus,
+  EyeOff, FileArchive, FileCode2, HardDrive, History, KeyRound, Lock, Minus, Moon, Pause, Pencil, Play, Plus,
   LogOut, RefreshCw, Server, ShieldCheck, Sun, Trash2, Upload,
 } from 'lucide-react';
 import clsx from 'clsx';
@@ -11,8 +11,12 @@ import {
   type AccessToken, type NewToken, type Scope, type TokensResponse,
 } from './access';
 import { useAuth, useCan } from './auth';
+import {
+  CHANGE_LOG_PRESETS, NO_FILTERS, changeLogPath, filtering, kindLabel, type ChangeFilters,
+} from './changeLog';
+import { ChangeList, useChangePages } from './components/ChangeHistory';
 import { useNow, useVisibleInterval } from './hooks';
-import { useLive } from './live';
+import { useLive, useLiveEvents } from './live';
 import { formatDate, timeAgo, viewerZone } from './format';
 import { Button } from './components/ui';
 import { useToast } from './components/toast';
@@ -132,6 +136,7 @@ export function SettingsPage() {
           )}
           {full && <VariablesSection />}
           <AccessSection />
+          {full && <ChangeLogSection settings={settings} now={now} onSaved={onSaved} />}
           {full && <BackupSection home={status?.home ?? null} />}
           <AppearanceSection />
         </div>
@@ -144,7 +149,7 @@ export function SettingsPage() {
 /** The sections, by the label each one carries, in page order. */
 /** The ones every signed-in browser sees; the rest change things. */
 const OPEN_SECTIONS = ['Access', 'Appearance'];
-const SECTIONS = ['Workers', 'Retention', 'Notifications', 'Code tracking', 'Variables and secrets', 'Access', 'Backup and restore', 'Appearance'];
+const SECTIONS = ['Workers', 'Retention', 'Notifications', 'Code tracking', 'Variables and secrets', 'Access', 'Change log', 'Backup and restore', 'Appearance'];
 
 function jumpTo(label: string) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1087,6 +1092,115 @@ function FreshToken({ token, onDone }: { token: NewToken; onDone: () => void }) 
         <Button size="sm" onClick={copy}>{copied ? <><Check size={13} /> Copied</> : <><Copy size={13} /> Copy</>}</Button>
         <Button variant="ghost" size="sm" onClick={onDone}>Done</Button>
       </div>
+    </div>
+  );
+}
+
+/* ─── Change log ──────────────────────────────────────────── */
+
+/* Who changed what. The newest entries, filters to narrow them, and how long
+   entries are kept. Nothing here edits an entry: there is no way to. */
+function ChangeLogSection({ settings, now, onSaved }: {
+  settings: SettingsMap | null; now: number; onSaved: (response: SettingsResponse) => void;
+}) {
+  const [filters, setFilters] = useState<ChangeFilters>(NO_FILTERS);
+  // The name is typed; the list follows a moment after the last key.
+  const [applied, setApplied] = useState<ChangeFilters>(NO_FILTERS);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setApplied(filters), PREVIEW_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [filters]);
+  const path = useCallback((before: number | null) => changeLogPath(applied, before), [applied]);
+  const { entries, page, error, busy, more, paged, reload } = useChangePages(path);
+  // A setting saved or a workflow edited adds an entry; show it, unless
+  // someone is reading further down the list.
+  useLiveEvents(['system_updated', 'workflow_updated'], () => { if (!paged) reload(); });
+  const set = (key: keyof ChangeFilters) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setFilters(current => ({ ...current, [key]: e.target.value }));
+
+  return (
+    <section className="settings-section settings-section--wide settings-changes" aria-label="Change log">
+      <SectionHead icon={<History size={15} />} title="Change log">
+        Who changed what, and what it was before. Entries are added as changes happen and cannot be edited.
+      </SectionHead>
+      <form className="vars-add change-filters" aria-label="Filter the change log" onSubmit={e => e.preventDefault()}>
+        <label className="field"><span>Kind</span>
+          <select value={filters.kind} onChange={set('kind')}>
+            <option value="">Everything</option>
+            {(page?.kinds ?? []).map(kind => <option key={kind} value={kind}>{kindLabel(kind)}</option>)}
+          </select>
+        </label>
+        <label className="field"><span>Who</span>
+          <select value={filters.who} onChange={set('who')}>
+            <option value="">Anyone</option>
+            {(page?.people ?? []).map(who => <option key={who} value={who}>{who}</option>)}
+          </select>
+        </label>
+        <label className="field"><span>Name</span>
+          <input value={filters.name} placeholder="A workflow, a variable…" autoComplete="off" onChange={set('name')} />
+        </label>
+        <label className="field"><span>From</span>
+          <input type="date" value={filters.from} max={filters.to || undefined} onChange={set('from')} />
+        </label>
+        <label className="field"><span>To</span>
+          <input type="date" value={filters.to} min={filters.from || undefined} onChange={set('to')} />
+        </label>
+        <Button variant="ghost" disabled={!filtering(filters)} onClick={() => setFilters(NO_FILTERS)}>Clear</Button>
+      </form>
+      {error && <p className="settings-error" role="alert">{error}</p>}
+      {entries && entries.length === 0 && (
+        <p className="vars-empty">{filtering(applied) ? 'Nothing matches these filters.' : 'Nothing has been changed yet.'}</p>
+      )}
+      {entries && entries.length > 0 && <ChangeList entries={entries} label="Changes" />}
+      {more && <div className="change-more"><Button variant="ghost" size="sm" onClick={more} disabled={busy}>Show older</Button></div>}
+      {settings && <ChangeLogKeep settings={settings} now={now} onSaved={onSaved} />}
+      <div className="vars-foot">
+        <p className="vars-foot-line">
+          <Lock size={12} /> Values of variables and secrets, environment values and tokens are never written here, and a webhook is kept as its host only.
+        </p>
+        <p className="vars-foot-line">
+          Changes made with the <code>runrail</code> command are recorded under the account that ran it.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/** How long entries are kept: a setting like any other, saved on its own. */
+function ChangeLogKeep({ settings, now, onSaved }: GroupProps) {
+  const setting = settings.get('change_log_days');
+  const saved = valueOf(settings, 'change_log_days') ?? null;
+  const [days, setDays] = useState<number | null>(saved);
+  useEffect(() => setDays(saved), [saved]);
+  const { save, saving, error } = useGroupSave(onSaved);
+  if (!setting) return null;
+  const options: { days: number | null; label: string }[] = [...CHANGE_LOG_PRESETS];
+  // A figure set some other way (the API, the environment) is still a choice.
+  if (saved != null && !options.some(option => option.days === saved)) options.push({ days: saved, label: `${saved} days` });
+  options.sort((a, b) => (a.days ?? 0) - (b.days ?? 0));
+  options.push({ days: null, label: 'Forever' });
+  const dirty = days !== saved;
+  const submit = () => {
+    const shorter = days != null && (saved == null || days < saved);
+    if (shorter && !confirm(`Entries older than ${days} days are deleted now, and every six hours after. Continue?`)) return;
+    void save({ change_log_days: days });
+  };
+  return (
+    <div className="change-keep">
+      <SettingField setting={setting} now={now}>
+        <div className="segmented" role="radiogroup" aria-label={setting.title}>
+          {options.map(option => (
+            <label key={String(option.days)} className={clsx('segmented-option', days === option.days && 'is-on')}>
+              <input type="radio" name="change-log-days" checked={days === option.days} disabled={setting.locked}
+                     onChange={() => setDays(option.days)} />
+              {option.label}
+            </label>
+          ))}
+        </div>
+      </SettingField>
+      <GroupFooter error={error} dirty={dirty}>
+        <Button onClick={submit} disabled={!dirty || saving || setting.locked}>{saving ? 'Saving…' : 'Save'}</Button>
+      </GroupFooter>
     </div>
   );
 }

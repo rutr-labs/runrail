@@ -10,6 +10,7 @@ from runrail.api.access import AccessMiddleware
 from runrail.api.origin import SameOriginMiddleware
 from runrail.api.routes_access import router as access_router
 from runrail.api.routes_activity import router as activity_router
+from runrail.api.routes_changes import router as changes_router
 from runrail.api.routes_insights import router as insights_router
 from runrail.api.routes_reports import router as reports_router
 from runrail.api.routes_resources import router as resources_router
@@ -59,6 +60,7 @@ def create_app() -> FastAPI:
     app.include_router(system_router)
     app.include_router(variables_router)
     app.include_router(access_router)
+    app.include_router(changes_router)
 
     @app.get("/api/health")
     def health(): return {"status": "ok", "service": "runrail"}

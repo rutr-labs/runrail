@@ -11,7 +11,7 @@ import typer
 import uvicorn
 from sqlalchemy import select
 
-from runrail import access
+from runrail import access, changelog
 from runrail.api.crud import create_backfill, create_run
 from runrail.config import env_file, get_settings, ignored_env_file
 from runrail.db import SessionLocal, init_db
@@ -56,7 +56,7 @@ def _apply_yaml(file: Path) -> None:
         raise typer.BadParameter(f"Could not read {file}: {exc}") from exc
     with SessionLocal() as db:
         try:
-            summary = apply_workflows(db, data or {})
+            summary = apply_workflows(db, data or {}, source=file.name)
         except (ValueError, KeyError) as exc:
             raise typer.BadParameter(str(exc)) from exc
     for verb in ("created", "updated"):
@@ -88,6 +88,8 @@ def _import_source(source: Path) -> None:
         except ImportSourceError as exc:
             raise typer.BadParameter(str(exc)) from exc
         init_db()  # upgrades the imported database to the current schema
+        with SessionLocal() as db:
+            changelog.record(db, "imported", "database", name=str(source.resolve()))
         typer.echo(f"Imported {source.expanduser().resolve()} → {settings.home.resolve()}")
         for line in lines:
             typer.echo(f"  {line}")
@@ -164,6 +166,25 @@ def restore(archive: str = typer.Argument(..., help="A zip from 'runrail backup'
     except system.BackupError as exc:
         typer.echo(f"Not restored: {exc}", err=True)
         raise typer.Exit(1) from None
+    _note_restore(path, manifest)
+
+
+def _note_restore(path: Path, manifest: dict) -> None:
+    """Say in the restored database's change log that it was restored. A
+    backup from before the change log existed has no table for it until the
+    next start runs the migrations, and is left as it is."""
+    from sqlalchemy import inspect
+
+    from runrail import db as database
+    try:
+        if not inspect(database.engine).has_table("change_log"):
+            return
+        with SessionLocal() as db:
+            changelog.record(db, "backup restored", "database", name=path.name,
+                             after={"backup_made": manifest.get("created_at"),
+                                    "runrail_version": manifest.get("runrail_version")})
+    except Exception as exc:  # the restore itself is done; say so and carry on
+        typer.echo(f"The restore was not added to the change log: {exc}", err=True)
 
 
 def _offer_first_run_import() -> None:
@@ -329,6 +350,7 @@ def token(reset: bool = typer.Option(False, "--reset", help="Make a new token; s
         if reset:
             with SessionLocal() as db:
                 value = access.reset_sign_in_token(db, settings)
+                changelog.record(db, "sign-in link reset", "access")
         else:
             value = access.sign_in_token(settings, create=True)
     except access.AccessError as exc:

@@ -9,7 +9,8 @@ Until 1.0, a version reads as follows. The last number (0.8.**2**) moves for any
 RunRail now asks you to sign in. **After upgrading, open the link that
 `runrail serve` prints** (or run `runrail token` for it); the browser stays
 signed in after that. Scripts that call the API need a token from Settings →
-Access. The CLI is unchanged. One migration adds two tables.
+Access. The CLI is unchanged. Two migrations add three tables and one
+column.
 
 ### Added
 - **Sign-in, with no passwords.** `runrail serve` prints a link that signs
@@ -28,6 +29,22 @@ Access. The CLI is unchanged. One migration adds two tables.
   editors. The dock says "Read only" or "Run access", so it is clear why.
 - **Pause schedule / Resume schedule** on a workflow's page, for `run`
   access and above, without opening the editor.
+- **A change log.** Settings → Change log lists who changed what and when:
+  workflows, tasks, services, environments, projects, variables and secrets,
+  settings, tokens, approvals, pauses, applied YAML files, restored backups
+  and failed sign-ins. Each entry names the owner or the token that made the
+  change, or the OS account for the `runrail` command, and keeps the fields
+  that changed as they were and as they are. A workflow's page has a History
+  panel with the same entries for it and its tasks. Values of variables and
+  secrets, environment values and tokens are never written to it, and a
+  webhook is kept as its host. Entries cannot be edited, are read with
+  `full` access (`GET /api/change-log`,
+  `GET /api/workflows/{id}/history`), and are kept for a year; Settings or
+  `RUNRAIL_CHANGE_LOG_DAYS` changes that.
+- **Runs say who started them.** A run started from the browser, the API or
+  `runrail run` shows the owner, the token's name or the OS account next to
+  its trigger, and `started_by` is on the run in the API. Scheduled and
+  chained runs are unchanged.
 - **HTTPS without a proxy.** `runrail serve` and `runrail api` take
   `--ssl-certfile` and `--ssl-keyfile` (or `RUNRAIL_SSL_CERTFILE` and
   `RUNRAIL_SSL_KEYFILE`).
