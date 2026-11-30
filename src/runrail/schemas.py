@@ -8,10 +8,12 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    field_serializer,
     field_validator,
     model_validator,
 )
 
+from runrail import access
 from runrail.crontab import validate_cron
 from runrail.models import (
     EnvironmentStatus,
@@ -46,6 +48,29 @@ def webhook_url(value: str | None) -> str | None:
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError("must be an http(s) URL with a host")
     return value
+
+
+# ─── What a narrower token is not shown ─────────────────────────────────
+# A webhook address is a credential (whoever has a Slack webhook URL can post
+# with it), and environment values are where tokens get pasted. Reading
+# RunRail does not need either, so below full access the address is cut to
+# its host and the values are blanked. Names stay: they explain a run.
+
+HIDDEN = "••••••"
+
+
+def shown_address(value: str | None) -> str | None:
+    if not value or access.may(access.FULL):
+        return value
+    host = urlsplit(value).hostname
+    return f"{urlsplit(value).scheme}://{host}/…" if host else HIDDEN
+
+
+def shown_values(values: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not values or access.may(access.FULL):
+        return values
+    return {name: HIDDEN for name in values}
+
 
 class ORMModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -115,6 +140,10 @@ class EnvironmentOut(ORMModel):
     build_started_at: UTCDateTime | None
     created_at: UTCDateTime
     updated_at: UTCDateTime
+
+    @field_serializer("env_vars_json")
+    def _shown_values(self, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        return shown_values(value)
 
 
 class WorkflowIn(BaseModel):
@@ -226,6 +255,10 @@ class WorkflowOut(WorkflowIn, ORMModel):
         # take the whole workflow list down with it; schedule-gaps already
         # reports it as invalid_cron where the operator can act on it.
         return value
+
+    @field_serializer("notify_webhook_url")
+    def _shown_address(self, value: str | None) -> str | None:
+        return shown_address(value)
 
 
 class SnoozeIn(BaseModel):
@@ -488,3 +521,11 @@ class ServiceOut(ORMModel):
     next_change: UTCDateTime | None = None
     current_session: ServiceSessionOut | None = None
     last_session: ServiceSessionOut | None = None
+
+    @field_serializer("notify_webhook_url")
+    def _shown_address(self, value: str | None) -> str | None:
+        return shown_address(value)
+
+    @field_serializer("env_vars_json")
+    def _shown_values(self, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        return shown_values(value)

@@ -20,6 +20,7 @@ from runrail import notify, runtime_settings, system
 from runrail.api.ws import manager as ws_manager
 from runrail.db import get_db
 from runrail.models import now
+from runrail.schemas import shown_address
 
 router = APIRouter(prefix="/api", tags=["system"])
 
@@ -29,7 +30,12 @@ MAX_RESTORE_BYTES = 512 * 1024 * 1024
 
 @router.get("/settings")
 def list_settings(db: Session = Depends(get_db)):
-    return {"settings": runtime_settings.describe(db),
+    settings = runtime_settings.describe(db)
+    for item in settings:
+        # The default webhook is a credential; see runrail.schemas.shown_address.
+        if item["key"] == "notify_webhook_url":
+            item["value"] = shown_address(item["value"])
+    return {"settings": settings,
             "event_kinds": list(runtime_settings.EVENT_KINDS)}
 
 
