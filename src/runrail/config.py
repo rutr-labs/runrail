@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     # high-frequency schedules that create hundreds of runs per day.
     # Negative is refused: -1 is truthy and would delete every finished run.
     retention_days: int | None = Field(default=None, ge=0)
+    # How long change-log entries are kept, in days; 0 keeps them all. Pins
+    # the Settings page figure when set.
+    change_log_days: int | None = Field(default=365, ge=0)
     # Default webhook for run notifications (Slack/Teams incoming webhooks work);
     # a workflow's own notify_webhook_url overrides this.
     notify_webhook_url: str | None = None

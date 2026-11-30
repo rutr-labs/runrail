@@ -317,7 +317,11 @@ class SchedulerService:
 
     @staticmethod
     def _cleanup() -> None:
-        from runrail import system
+        from runrail import changelog, system
+        # The change log has its own keep time, and is pruned whether or not
+        # runs are.
+        with SessionLocal() as db:
+            changelog.prune(db)
         retention_days = runtime_settings.current("retention_days")
         if not retention_days:
             return
