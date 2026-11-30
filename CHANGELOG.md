@@ -50,6 +50,12 @@ Access. The CLI is unchanged. One migration adds two tables.
   `docker compose run --rm --user root runrail chown -R runrail:runrail /data`.
   RunRail says so if it finds it cannot write there. Get the sign-in link
   with `docker compose exec runrail runrail token`.
+- **`.env` is read from the data folder, not the current folder.** RunRail
+  used to read a `.env` from wherever it was started, so a checked-out
+  repository could change where its data lives or how it listens. It now
+  reads `$RUNRAIL_HOME/.env` only. If the folder you start it in has a `.env`
+  with `RUNRAIL_` values, RunRail says so at start and names where to move
+  them.
 - **Listening on a network over plain HTTP is warned about**, at start and
   in Settings → Access, in place of the old "RunRail has no sign-in" warning.
 
@@ -58,6 +64,11 @@ Access. The CLI is unchanged. One migration adds two tables.
   environment, as was already true of `RUNRAIL_SECRETS_KEY`.
 
 ### Fixed
+- **Popups keep the keyboard.** A dialog is now announced as one to screen
+  readers, takes focus when it opens, keeps Tab inside it, and gives focus
+  back to the button that opened it.
+- **The service log's run picker matches the dark theme** instead of showing
+  the browser's white box.
 - **`runrail api` is a command again.** In 0.9.0 and 0.9.1 it was missing, so
   running the API apart from `runrail worker` and `runrail scheduler` failed
   with "No such command". `runrail serve` was not affected.

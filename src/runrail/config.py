@@ -22,8 +22,8 @@ def _default_home() -> Path:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="RUNRAIL_", env_file=".env", extra="ignore",
-                                      env_ignore_empty=True)
+    # No env_file here: get_settings() names the one in the data folder.
+    model_config = SettingsConfigDict(env_prefix="RUNRAIL_", extra="ignore", env_ignore_empty=True)
 
     home: Path = Field(default_factory=_default_home)
     db_url: str | None = None
@@ -116,6 +116,36 @@ def private(path: Path, mode: int) -> None:
         pass
 
 
+ENV_FILE = ".env"
+
+
+def env_file() -> Path:
+    """Where RunRail reads saved settings from: `.env` in its data folder.
+
+    Not the folder it happens to be started in. A `.env` beside the code is
+    whatever the last checkout put there, and RunRail's settings include where
+    its data lives and whether it asks for sign-in: a repository should not be
+    able to change those by being the current directory."""
+    return Path(os.environ.get("RUNRAIL_HOME") or _default_home()) / ENV_FILE
+
+
+def ignored_env_file() -> Path | None:
+    """A `.env` in the current folder that sets RUNRAIL_ values, which
+    RunRail used to read and no longer does. None when there is nothing to say."""
+    here = Path.cwd() / ENV_FILE
+    try:
+        if here.resolve() == env_file().resolve() or not here.is_file():
+            return None
+        lines = here.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        name = line.strip().removeprefix("export ").lstrip()
+        if name.upper().startswith("RUNRAIL_") and "=" in name:
+            return here
+    return None
+
+
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    return Settings(_env_file=env_file())

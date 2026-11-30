@@ -278,7 +278,7 @@ Most of what you would tune lives on the **Settings** page and applies without a
 
 ![Settings](https://raw.githubusercontent.com/rutr-labs/runrail/main/docs/img/08-settings.webp)
 
-An environment variable pins a setting: the page shows it locked and names the variable, so a deployment that configures RunRail in a unit file or `.env` stays exactly what that file says.
+An environment variable pins a setting: the page shows it locked and names the variable, so a deployment that configures RunRail in a unit file or `.env` stays exactly what that file says. A `.env` file is read from RunRail's data folder (`$RUNRAIL_HOME/.env`), not from the folder you start it in, so a repository you happen to be standing in cannot change RunRail's settings.
 
 | Variable | Default |
 |---|---|

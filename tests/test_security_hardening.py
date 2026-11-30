@@ -135,3 +135,32 @@ def test_applying_a_file_with_an_old_webhook_names_the_workflow(client):
     with SessionLocal() as db, pytest.raises(ValueError) as refused:
         apply_workflows(db, data)
     assert str(refused.value) == "Workflow 'nightly': notify_webhook_url must be an http(s) URL with a host"
+
+
+def test_a_dot_env_beside_the_code_does_not_configure_runrail(tmp_path, monkeypatch):
+    """RunRail read `.env` from the folder it was started in, so standing in a
+    checked-out repository was enough for that repository to move its data
+    folder or change how it listens. Only the data folder's own file is read."""
+    from runrail.config import env_file, get_settings, ignored_env_file
+
+    home, repository = tmp_path / "home", tmp_path / "some-repository"
+    home.mkdir(); repository.mkdir()
+    (repository / ".env").write_text("RUNRAIL_PORT=9999\nRUNRAIL_SIGN_IN=false\n")
+    (home / ".env").write_text("RUNRAIL_PORT=8123\n")
+    monkeypatch.setenv("RUNRAIL_HOME", str(home))
+    monkeypatch.delenv("RUNRAIL_PORT", raising=False)
+    monkeypatch.delenv("RUNRAIL_SIGN_IN", raising=False)
+    monkeypatch.chdir(repository)
+    get_settings.cache_clear()
+    try:
+        settings = get_settings()
+        assert env_file() == home / ".env"
+        assert settings.port == 8123 and settings.sign_in is True
+        # Said once at start, so the settings do not vanish without a word.
+        assert ignored_env_file() == repository / ".env"
+        (repository / ".env").write_text("DATABASE_URL=postgres://elsewhere\n")
+        assert ignored_env_file() is None
+        monkeypatch.chdir(home)
+        assert ignored_env_file() is None
+    finally:
+        get_settings.cache_clear()

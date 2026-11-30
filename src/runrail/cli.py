@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from runrail import access
 from runrail.api.crud import create_backfill, create_run
-from runrail.config import get_settings
+from runrail.config import env_file, get_settings, ignored_env_file
 from runrail.db import SessionLocal, init_db
 from runrail.models import RunStatus, TriggerType, Workflow, WorkflowRun, _aware, now
 from runrail.scheduler.service import SchedulerService
@@ -220,6 +220,12 @@ def _listen(host: str | None, port: int | None, certfile: Path | None, keyfile: 
             os.environ[f"RUNRAIL_{name}"] = str(value)
     get_settings.cache_clear()
     settings = get_settings()
+    ignored = ignored_env_file()
+    if ignored is not None:
+        typer.secho(
+            f"Note: {ignored} sets RUNRAIL_ values, and RunRail no longer reads a .env from the folder "
+            f"it is started in. Move those lines to {env_file()} to keep them.",
+            fg=typer.colors.YELLOW, err=True)
     try:
         access.check_startup(settings.host, settings)
         if settings.sign_in:
