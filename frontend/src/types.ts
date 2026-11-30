@@ -39,6 +39,8 @@ export type TaskRun = {
   exit_code?: number | null;
   error_message?: string | null;
   rendered_command?: string | null;
+  /** Names of the variables and secrets it was started with; never values. */
+  received_json?: { variables?: string[]; secrets?: string[] } | null;
   // v0.5: an approval gate is a TaskRun with no logs. created_at is when the
   // gate opened, which is what the card counts up from.
   created_at?: string;

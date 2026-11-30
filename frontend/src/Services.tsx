@@ -16,6 +16,7 @@ import { useToast } from './components/toast';
 import { FilePicker } from './components/FilePicker';
 import { zoneOptions } from './components/ScheduleBuilder';
 import { zoneTag } from './cron';
+import { EnvVarsInput, WebhookInput } from './components/SecretOffer';
 import { TodayBar, WeekEditor, WeekStrip } from './components/WeekEditor';
 import {
   DAYS, DAY_SHORT, isActive, isKnownZone, scheduleSummary, untilLabel, weekMinute, weekSegments, windowLabel,
@@ -743,12 +744,13 @@ export function ServiceModal({ service, onClose, done }: {
         <details className="service-advanced" open={Boolean(service?.env_vars_json || service?.notify_webhook_url)}>
           <summary>More options</summary>
           <label className="field"><span>Environment variables <em>KEY=value, one per line</em></span>
-            <textarea className="code-input" name="env_vars" defaultValue={envText(service?.env_vars_json ?? null)}
-                      placeholder={'OLLAMA_HOST=0.0.0.0\nCUDA_VISIBLE_DEVICES=0'} />
+            <EnvVarsInput className="code-input" name="env_vars" format="lines" defaultValue={envText(service?.env_vars_json ?? null)}
+                          placeholder={'OLLAMA_HOST=0.0.0.0\nCUDA_VISIBLE_DEVICES=0'} />
+            <small>A value can come from a secret: <code>{'API_TOKEN={{ secrets.NAME }}'}</code></small>
           </label>
           <label className="field"><span>Notify webhook <em>Optional — crash loops are posted here, else to the default</em></span>
-            <input name="notify_webhook_url" type="url" defaultValue={service?.notify_webhook_url ?? ''}
-                   placeholder="https://hooks.slack.com/…" />
+            <WebhookInput name="notify_webhook_url" defaultValue={service?.notify_webhook_url ?? ''}
+                          hint={`${service?.name || 'service'} webhook`} placeholder="https://hooks.slack.com/…" />
           </label>
         </details>
 
