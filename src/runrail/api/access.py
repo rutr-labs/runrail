@@ -207,10 +207,16 @@ def required_scope(method: str, path: str) -> str:
     """What this request needs; full when no rule covers it. HEAD is asked
     what GET is."""
     method = "GET" if method == "HEAD" else method
+    open_path = False
     for rule_method, pattern, needed in _patterns():
-        if rule_method == method and pattern.fullmatch(path):
+        if not pattern.fullmatch(path):
+            continue
+        if rule_method == method:
             return needed
-    return FULL
+        open_path = open_path or needed == PUBLIC
+    # Another method on a public path runs nothing: the router answers 405,
+    # which says more than "sign in" would.
+    return PUBLIC if open_path else FULL
 
 
 def guarded(path: str) -> bool:

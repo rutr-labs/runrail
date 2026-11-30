@@ -64,7 +64,8 @@ def test_live_updates_need_sign_in_too(client):
     with client.websocket_connect("/api/ws") as ws:
         assert ws.receive_json() == {"type": "hello"}
     signed_out(client)
-    with pytest.raises(Exception), client.websocket_connect("/api/ws"):
+    from starlette.websockets import WebSocketDisconnect
+    with pytest.raises(WebSocketDisconnect), client.websocket_connect("/api/ws"):
         pass
 
 
@@ -219,6 +220,13 @@ def test_a_request_no_rule_covers_needs_full_access():
     assert required_scope("POST", "/api/something/new") == access.FULL
     assert required_scope("GET", "/api/services/supervisor") == access.READ
     assert required_scope("HEAD", "/api/workflows") == access.READ
+    # Not a way in: the health check has no POST, and the router says so.
+    assert required_scope("POST", "/api/health") == PUBLIC
+
+
+def test_a_wrong_method_on_a_public_path_is_a_405_not_a_door(client):
+    assert signed_out(client).post("/api/health", json={}).status_code == 405
+    assert client.delete("/api/auth/sign-in").status_code == 405
 
 
 # ─── Named tokens ───────────────────────────────────────────────────────
@@ -371,3 +379,18 @@ def test_start_up_warns_about_plain_http_on_a_network_and_keeps_the_token_out_of
     assert "plain HTTP" not in capsys.readouterr().err
     _announce(_settings(monkeypatch, HOST="127.0.0.1"), open_browser=False)
     assert capsys.readouterr().err == ""
+
+
+def test_runrail_token_prints_a_link_for_the_address_it_last_started_on(client, monkeypatch):
+    from typer.testing import CliRunner
+
+    from runrail.cli import _announce, app
+    _announce(_settings(monkeypatch, PORT="8791"), open_browser=False)
+    monkeypatch.delenv("RUNRAIL_PORT")
+    _settings(monkeypatch)
+    shown = CliRunner().invoke(app, ["token"]).output.strip()
+    assert shown == f"http://127.0.0.1:8791/sign-in#token={access.sign_in_token()}"
+    assert CliRunner().invoke(app, ["token", "--plain"]).output.strip() == access.sign_in_token()
+    old = access.sign_in_token()
+    assert "signed out" in CliRunner().invoke(app, ["token", "--reset"]).output
+    assert access.sign_in_token() != old

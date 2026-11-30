@@ -95,9 +95,9 @@ def client(tmp_path: Path, monkeypatch, _migrated_sqlite):
     database.SessionLocal.configure(bind=database.engine)
     database.init_db()
     _reset(database.engine)
-    from runrail.api.app import create_app
     from runrail import access
     from runrail.api import routes_access
+    from runrail.api.app import create_app
     routes_access.forget_failures()
     with _LoopbackClient(create_app(), base_url=f"http://{_LOOPBACK}") as test_client:
         # Signed in as the owner, as a script with the owner's token would be.

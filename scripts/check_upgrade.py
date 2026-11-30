@@ -6,7 +6,10 @@ then tests/fixtures/upgrade_home.yml through its `runrail apply`, then a
 secret through its API), starts this checkout's RunRail on that home, and
 runs this against it:
 
-    python scripts/check_upgrade.py http://127.0.0.1:8799
+    RUNRAIL_CHECK_TOKEN=$(runrail token --plain) python scripts/check_upgrade.py http://127.0.0.1:8799
+
+The token is how the script signs in; without it, a RunRail that asks for
+sign-in answers 401 to everything, which the script first checks it does.
 
 It loads every page of the API that takes no arguments, then the detail pages
 of a few of each kind of thing (workflows, runs, task runs, services,
@@ -19,6 +22,7 @@ Standard library only, so it needs nothing installed beside RunRail.
 """
 
 import json
+import os
 import re
 import sys
 import time
@@ -36,11 +40,17 @@ TERMINAL = {"success", "failed", "cancelled"}
 
 failures: list[str] = []
 
+#: Read from the environment, not the command line, where other users of the
+#: machine could see it in the process list.
+TOKEN = os.environ.get("RUNRAIL_CHECK_TOKEN", "").strip()
 
-def request(base: str, path: str, data: dict | None = None) -> tuple[int, object]:
+
+def request(base: str, path: str, data: dict | None = None, *, signed_in: bool = True) -> tuple[int, object]:
     body = json.dumps(data).encode() if data is not None else None
-    req = urllib.request.Request(base + path, data=body, method="POST" if body else "GET",
-                                 headers={"Content-Type": "application/json"})
+    headers = {"Content-Type": "application/json"}
+    if TOKEN and signed_in:
+        headers["Authorization"] = f"Bearer {TOKEN}"
+    req = urllib.request.Request(base + path, data=body, method="POST" if body else "GET", headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=60) as response:
             raw = response.read()
@@ -82,6 +92,11 @@ def main(base: str) -> int:
     else:
         print("RunRail did not answer on", base)
         return 1
+    # An upgraded home asks for sign-in like a new one.
+    status, _ = request(base, "/api/workflows", signed_in=False)
+    if TOKEN and status != 401:
+        failures.append(f"{status} GET /api/workflows without a token: expected 401")
+    print(f"{status} /api/workflows (signed out)")
 
     status, spec = request(base, "/openapi.json")
     gets = sorted(path for path, ops in spec["paths"].items() if "get" in ops)

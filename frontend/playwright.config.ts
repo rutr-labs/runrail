@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -20,6 +21,11 @@ const PORT = Number(process.env.RUNRAIL_E2E_PORT ?? 8765);
 process.env.RUNRAIL_E2E_HOME ??= mkdtempSync(join(tmpdir(), 'runrail-e2e-'));
 const home = process.env.RUNRAIL_E2E_HOME;
 
+// The server's sign-in token for this run: made here, never written down.
+// e2e/sign-in.setup.ts trades it for the session every other flow starts with.
+process.env.RUNRAIL_E2E_TOKEN ??= `rr_${randomBytes(32).toString('base64url')}`;
+export const SESSION_FILE = join(home, 'session.json');
+
 const bin = process.env.RUNRAIL_BIN ?? 'runrail';
 const command = bin.includes('/') && !isAbsolute(bin) ? resolve(bin) : bin;
 
@@ -34,6 +40,10 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
+  projects: [
+    { name: 'sign-in', testMatch: /sign-in\.setup\.ts/ },
+    { name: 'flows', dependencies: ['sign-in'], use: { storageState: SESSION_FILE } },
+  ],
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     channel: process.env.PW_CHANNEL || undefined,
@@ -53,6 +63,7 @@ export default defineConfig({
       RUNRAIL_DB_URL: `sqlite:///${join(home, 'runrail.db')}`,
       RUNRAIL_BROWSE_ROOT: home,
       RUNRAIL_WORKER_POLL_SECONDS: '0.2',
+      RUNRAIL_TOKEN: process.env.RUNRAIL_E2E_TOKEN,
     },
   },
 });

@@ -222,11 +222,35 @@ def _local_url(settings) -> str:
     return f"{'https' if settings.ssl_certfile else 'http'}://{host}:{settings.port}"
 
 
+#: Where the address RunRail last started on is kept, so `runrail token` can
+#: print a link with the right port when that came from a flag.
+ADDRESS_FILE = "server.url"
+
+
+def _remember_address(settings, url: str) -> None:
+    try:
+        (settings.home / ADDRESS_FILE).write_text(url + "\n", encoding="utf-8")
+    except OSError:
+        pass  # only a convenience: the link then shows the configured port
+
+
+def _last_address(settings) -> str:
+    if not settings.public_url:
+        try:
+            saved = (settings.home / ADDRESS_FILE).read_text(encoding="utf-8").strip()
+        except OSError:
+            saved = ""
+        if saved.startswith(("http://", "https://")):
+            return saved
+    return _local_url(settings)
+
+
 def _announce(settings, *, open_browser: bool) -> None:
     """Say where RunRail is and how to get in. The sign-in link is shown only
     to a person at a terminal: output that is piped somewhere (a log file, a
     container's log) is told to ask for it with `runrail token` instead."""
     url = _local_url(settings)
+    _remember_address(settings, url)
     typer.echo(f"RunRail is ready at {url}")
     if not access.is_loopback(settings.host) and not access.serves_https(settings):
         typer.secho(
@@ -290,7 +314,7 @@ def token(reset: bool = typer.Option(False, "--reset", help="Make a new token; s
         return
     if reset:
         typer.echo("New token made. Browsers that used the old link are signed out.")
-    typer.echo(access.sign_in_url(_local_url(settings), value))
+    typer.echo(access.sign_in_url(_last_address(settings), value))
 
 
 @app.command()
