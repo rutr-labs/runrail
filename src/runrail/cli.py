@@ -193,6 +193,24 @@ def _offer_first_run_import() -> None:
         raise typer.Exit(1) from exc
 
 
+def _check_home_writable() -> None:
+    """Say plainly when the data folder belongs to someone else. The usual
+    cause is a container volume made before RunRail stopped running as root."""
+    home = get_settings().home
+    try:
+        home.mkdir(parents=True, exist_ok=True)
+        probe = home / ".write-check"
+        probe.write_bytes(b"")
+        probe.unlink()
+    except OSError:
+        typer.secho(
+            f"RunRail cannot write to its data folder, {home}. If this is a container volume from "
+            "before 0.10, hand it to RunRail's user once:\n"
+            "  docker compose run --rm --user root runrail chown -R runrail:runrail /data",
+            fg=typer.colors.RED, err=True)
+        raise typer.Exit(1) from None
+
+
 def _listen(host: str | None, port: int | None, certfile: Path | None, keyfile: Path | None):
     """Settle where this process listens, and refuse a setup that would leave
     RunRail open. Flags are written back to the environment so the API, which
@@ -289,6 +307,7 @@ def api(host: str | None = None, port: int | None = None,
         ssl_certfile: Path | None = _CERT, ssl_keyfile: Path | None = _KEY,
         no_browser: bool = _NO_BROWSER) -> None:
     """Start the API and bundled web UI only."""
+    _check_home_writable()
     init_db(); settings = _listen(host, port, ssl_certfile, ssl_keyfile)
     _announce(settings, open_browser=not no_browser)
     _serve_api(settings)
@@ -400,6 +419,7 @@ def serve(host: str | None = None, port: int | None = None,
           ssl_certfile: Path | None = _CERT, ssl_keyfile: Path | None = _KEY,
           no_browser: bool = _NO_BROWSER) -> None:
     """Start API, UI, scheduler, and local worker together."""
+    _check_home_writable()
     _offer_first_run_import()
     init_db(); settings = _listen(host, port, ssl_certfile, ssl_keyfile)
     worker_service = WorkerService(); scheduler_service = SchedulerService()
