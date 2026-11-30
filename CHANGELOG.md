@@ -6,6 +6,11 @@ Until 1.0, a version reads as follows. The last number (0.8.**2**) moves for any
 
 ## [Unreleased]
 
+### Fixed
+- **`runrail api` is a command again.** In 0.9.0 and 0.9.1 it was missing, so
+  running the API apart from `runrail worker` and `runrail scheduler` failed
+  with "No such command". `runrail serve` was not affected.
+
 ## [0.9.1] — 2026-11-23
 
 A fix for upgrading to 0.9.0 with an older workflow webhook. Nothing to do on
