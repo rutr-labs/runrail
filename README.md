@@ -155,6 +155,11 @@ run_parameters:
   - {name: dry_run, type: bool, default: false}
 ```
 
+**Values and shell commands.** A command is a template, so `load.sh --region {{ region }}` puts what was typed straight into a command line. To keep a value from running as a command of its own, RunRail refuses a text value that has a character the shell acts on (`;` `|` `&` `$` `` ` `` `(` `)` `<` `>` quotes and backslash; on Windows also `%` `^` `!`) wherever a shell command uses it, and says so when the run is started. Numbers, dates, choices and yes/no are already checked against what they can be, and a form's own default is yours, so none of those are affected. For free text there are two ways through:
+
+- Read it from the environment. Every task gets each value as `RUNRAIL_PARAM_<NAME>` and all of them as JSON in `RUNRAIL_PARAMS`, whatever characters they hold: `load.sh --region "$RUNRAIL_PARAM_REGION"`.
+- Mark the parameter **raw** in the run form (`raw: true` in YAML), for a command written to take anything.
+
 ## One workflow after another
 
 A workflow starts in one of three ways: on a schedule, after other workflows, or only when you run it. Pick **After other workflows** under **Starts** and tick the ones it follows:

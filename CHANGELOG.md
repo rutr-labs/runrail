@@ -90,6 +90,17 @@ service, as before. A third migration adds columns to three tables.
   `run` token may call.
 
 ### Changed
+- **A text value with shell characters is refused where a command uses
+  it.** A shell command such as `load.sh --region {{ region }}` used to take
+  whatever was typed into the run form, so a value like `eu; rm -rf ~` ran as
+  two commands. A run started with a text value containing `;` `|` `&` `$`
+  `` ` `` `(` `)` `<` `>`, a quote, a backslash or a line break (on Windows
+  also `%` `^` `!`) is now refused when a shell command uses that value, with
+  a message naming it. **Check your workflows if** a text parameter is
+  meant to carry such characters into a command: read it from
+  `RUNRAIL_PARAM_<NAME>` in the script instead, or mark it **raw** in the
+  run form. Numbers, dates, choices, yes/no, a form's own defaults, and
+  values no command uses are not affected.
 - **The API answers 401 without sign-in.** Everything except the health
   check needs a signed-in browser or a token, including report pages opened
   from a link and the generated API documentation. Sign-in can be turned off

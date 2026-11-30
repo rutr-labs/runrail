@@ -71,3 +71,17 @@ describe('the editor', () => {
     expect(draftProblem(twin, [twin, draftOf({ name: 'a', type: 'number' })])).toMatch(/twice/);
   });
 });
+
+describe('raw text parameters', () => {
+  test('keeps raw through the editor, for text only', () => {
+    const form = [{ name: 'query', type: 'text' as const, raw: true }];
+    expect(toDefinitions(form.map(p => draftOf(p)))).toEqual(form);
+    const number = draftOf({ name: 'n', type: 'number' });
+    expect(toDefinitions([{ ...number, raw: true }])).toEqual([{ name: 'n', type: 'number' }]);
+  });
+  test('is off unless asked for', () => {
+    expect(draftOf({ name: 'region', type: 'text' }).raw).toBe(false);
+    expect(draftOf().raw).toBe(false);
+  });
+});
+
