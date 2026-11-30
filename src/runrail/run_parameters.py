@@ -97,6 +97,10 @@ def check_definitions(raw: Any) -> list[dict[str, Any]] | None:
             item["choices"] = options
         if entry.get("required"):
             item["required"] = True
+        # Text only: the other types are checked against what they can be.
+        # See runrail.shell_values for what this allows.
+        if kind == "text" and entry.get("raw"):
+            item["raw"] = True
         default = entry.get("default")
         if default not in (None, ""):
             if kind == "date" and isinstance(default, str) and default.strip().lower() in RELATIVE_DATES:
