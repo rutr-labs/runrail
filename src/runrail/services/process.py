@@ -15,7 +15,7 @@ import signal
 import subprocess
 import sys
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import psutil
@@ -44,6 +44,8 @@ class LaunchSpec:
     cwd: Path
     env: dict[str, str]
     display: str
+    #: The variables and secrets it starts with (names and rows, no values).
+    received: variables.Received = field(default_factory=variables.Received)
 
 
 def _shell(command: str) -> list[str] | str:
@@ -62,9 +64,13 @@ def launch_spec(db: Session, service: Service) -> LaunchSpec:
     settings = get_settings()
     project = db.get(Project, service.project_id) if service.project_id else None
     environment = db.get(Environment, service.environment_id) if service.environment_id else None
-    # Variables and secrets from Settings, then the environment's, then the
-    # service's own: the most specific wins.
-    env = variables.child_environment()
+    # The variables and secrets available to this service and its project,
+    # then the environment's, then the service's own: the most specific wins.
+    # The last two may refer to a secret; one that is missing stops the start
+    # with a message that names it.
+    if variables.refers_to_secret(service.command):
+        raise RuntimeError(f"The command: {variables.NOT_IN_COMMANDS}")
+    env, received = variables.start_environment(service)
     # Output reaches the log as it is written, not when a buffer fills.
     env["PYTHONUNBUFFERED"] = "1"
     argv = _shell(service.command)
@@ -72,7 +78,11 @@ def launch_spec(db: Session, service: Service) -> LaunchSpec:
         if not environment_usable_now(environment):
             raise RuntimeError(f"Environment '{environment.name}' is not ready: "
                                f"{environment.last_error or environment.status.value}")
-        env.update({key: str(value) for key, value in (environment.env_vars_json or {}).items()})
+        try:
+            variables.overlay(env, environment.env_vars_json, received, service,
+                              f"Environment '{environment.name}'")
+        except variables.MissingSecret as exc:
+            raise RuntimeError(str(exc)) from None
         if environment.env_type == EnvironmentType.conda:
             conda = environment.executable or shutil.which("conda")
             if not conda or not environment.conda_env:
@@ -89,11 +99,14 @@ def launch_spec(db: Session, service: Service) -> LaunchSpec:
                 if python.parent.name in {"bin", "Scripts"}:
                     env["VIRTUAL_ENV"] = str(python.parent.parent)
                     env.pop("PYTHONHOME", None)
-    env.update({key: str(value) for key, value in (service.env_vars_json or {}).items()})
+    try:
+        variables.overlay(env, service.env_vars_json, received, service, "This service's variables")
+    except variables.MissingSecret as exc:
+        raise RuntimeError(str(exc)) from None
     cwd = Path(service.cwd or (project.root_path if project else settings.home)).expanduser()
     if not cwd.is_dir():
         raise RuntimeError(f"Working directory does not exist: {cwd}")
-    return LaunchSpec(argv, cwd, env, service.command)
+    return LaunchSpec(argv, cwd, env, service.command, received)
 
 
 def log_directory(service_id: int) -> Path:

@@ -368,6 +368,8 @@ class ServiceSupervisor:
             self._after_unexpected_exit(db, service, at, None, f"Could not start: {exc}")
             return
         session.pid, session.process_created = process.pid, proc.created(process.pid)
+        session.received_json = spec.received.names()
+        variables.record_received(db, spec.received)
         with runners._LIVE_LOCK:
             runners._LIVE.add(process)  # a force quit takes services with it
         self.live[service.id] = _Live(service.id, session.id, process.pid, session.process_created,
@@ -539,7 +541,8 @@ class ServiceSupervisor:
     def _notify(self, service: Service, text: str) -> None:
         url = service.notify_webhook_url or runtime_settings.current("notify_webhook_url")
         if url:
-            notify._post(url, text, event="service_crash_loop", service=service.name)
+            notify._post(url, text, event="service_crash_loop", service=service.name,
+                         target=variables.Target.of(service) if service.notify_webhook_url else None)
 
     def _lease(self, db: Session, at: datetime) -> bool:
         # Renewal is paced on the monotonic clock: on the wall clock, one set
