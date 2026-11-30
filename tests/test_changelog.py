@@ -318,20 +318,20 @@ def test_a_variable_is_recorded_by_name_and_never_by_value(client):
     plain = client.post("/api/variables", json={"name": "REGION", "value": "eu-west-plain-value"}).json()["saved"]
     made = latest(client)
     assert said(made) == ("created", "variable", "REGION")
-    assert made["after"] == {"name": "REGION", "secret": False}
+    assert made["after"] == {"name": "REGION", "secret": False, "available_to": "everything"}
 
     client.patch(f"/api/variables/{plain['id']}", json={"value": "us-east-plain-value"})
     edit = latest(client)
     assert edit["before"] == {"value": changelog.HIDDEN} and edit["after"] == {"value": changelog.CHANGED}
 
     secret = client.post("/api/variables", json={"name": "API_KEY", "value": SECRET, "secret": True}).json()["saved"]
-    assert latest(client)["after"] == {"name": "API_KEY", "secret": True}
+    assert latest(client)["after"] == {"name": "API_KEY", "secret": True, "available_to": "everything"}
     client.patch(f"/api/variables/{secret['id']}", json={"value": SECRET + "-rotated"})
     assert latest(client)["after"] == {"value": changelog.CHANGED}
     client.patch(f"/api/variables/{plain['id']}", json={"secret": True})
     assert latest(client)["after"] == {"secret": True, "value": changelog.CHANGED}
     client.delete(f"/api/variables/{secret['id']}")
-    assert latest(client)["before"] == {"name": "API_KEY", "secret": True}
+    assert latest(client)["before"] == {"name": "API_KEY", "secret": True, "available_to": "everything"}
 
     stored = everything_stored()
     for value in ("eu-west-plain-value", "us-east-plain-value", SECRET):

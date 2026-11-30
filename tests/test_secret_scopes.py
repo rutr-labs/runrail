@@ -482,6 +482,114 @@ def test_a_service_start_notes_what_it_received(client):
     assert row["last_received_at"] is not None and row["last_received_run_id"] is None
 
 
+# ─── The change log ─────────────────────────────────────────────────────
+
+
+def changes(client) -> list[dict]:
+    return client.get("/api/change-log", params={"limit": 200}).json()["entries"]
+
+
+def test_the_change_log_says_where_a_variable_is_available_by_name(client, tmp_path):
+    etl = project(client, tmp_path)
+    workflow = make_workflow(client, "nightly")
+    service = client.post("/api/services", json={"name": "api", "command": "echo hi"}).json()
+    saved = add(client, "DB_PASSWORD", SECRET, secret=True,
+                available_to={"everything": False, "workflows": [workflow["id"]]})
+    made = changes(client)[0]
+    assert (made["action"], made["kind"], made["name"]) == ("created", "variable", "DB_PASSWORD")
+    assert made["after"] == {"name": "DB_PASSWORD", "secret": True,
+                             "available_to": ["workflow nightly"]}
+
+    client.patch(f"/api/variables/{saved['id']}", json={"available_to": {
+        "everything": False, "projects": [etl["id"]], "services": [service["id"]]}})
+    edit = changes(client)[0]
+    assert edit["before"] == {"available_to": ["workflow nightly"]}
+    assert edit["after"] == {"available_to": ["project etl", "service api"]}
+
+    client.patch(f"/api/variables/{saved['id']}", json={"available_to": {"everything": True}})
+    assert changes(client)[0]["after"] == {"available_to": "everything"}
+    client.patch(f"/api/variables/{saved['id']}", json={"available_to": NOWHERE})
+    assert changes(client)[0]["after"] == {"available_to": "nothing"}
+    # Saved again as it is: nothing to record.
+    count = len(changes(client))
+    client.patch(f"/api/variables/{saved['id']}", json={"available_to": NOWHERE})
+    assert len(changes(client)) == count
+    assert SECRET not in json.dumps(changes(client))
+
+
+def test_the_change_log_names_the_project_a_variable_belongs_to(client, tmp_path):
+    etl = project(client, tmp_path)
+    saved = add(client, "REGION", "project-only-value", project_id=etl["id"])
+    made = changes(client)[0]
+    assert made["after"] == {"name": "REGION", "secret": False, "project": "etl"}
+    client.delete(f"/api/variables/{saved['id']}")
+    assert changes(client)[0]["before"] == {"name": "REGION", "secret": False, "project": "etl"}
+    assert "project-only-value" not in json.dumps(changes(client))
+
+
+def test_the_change_log_shows_a_value_moved_to_a_secret_as_the_reference(client):
+    """What "Move to a secret" does: the secret is saved, then the form it
+    came from is saved with a reference in place of the value."""
+    address = "https://hooks.example.invalid/services/plain"
+    service = client.post("/api/services", json={
+        "name": "api", "command": "echo hi", "notify_webhook_url": address,
+        "env_vars_json": {"API_TOKEN": SECRET, "MODE": "fast"}}).json()
+    client.post("/api/variables", json={"name": "API_TOKEN", "value": SECRET, "secret": True,
+                                        "available_to": NOWHERE, "description": "Moved from a plain value"})
+    made = changes(client)[0]
+    assert made["after"] == {"name": "API_TOKEN", "secret": True, "available_to": "nothing",
+                             "description": "Moved from a plain value"}
+    client.post("/api/variables", json={"name": "API_WEBHOOK", "value": address, "secret": True,
+                                        "available_to": NOWHERE})
+    client.put(f"/api/services/{service['id']}", json={
+        "name": "api", "command": "echo hi", "notify_webhook_url": "{{ secrets.API_WEBHOOK }}",
+        "env_vars_json": {"API_TOKEN": "{{ secrets.API_TOKEN }}", "MODE": "fast"}})
+    edit = changes(client)[0]
+    assert (edit["action"], edit["kind"], edit["name"]) == ("updated", "service", "api")
+    assert edit["before"] == {"notify_webhook_url": "https://hooks.example.invalid/…",
+                              "env_vars": {"API_TOKEN": "••••••", "MODE": "••••••"}}
+    assert edit["after"] == {"notify_webhook_url": "{{ secrets.API_WEBHOOK }}",
+                             "env_vars": {"API_TOKEN": "{{ secrets.API_TOKEN }}", "MODE": "••••••"}}
+
+    # A reference inside a longer value is not shown: the rest of it is still a value.
+    client.put(f"/api/services/{service['id']}", json={
+        "name": "api", "command": "echo hi", "notify_webhook_url": "{{ secrets.API_WEBHOOK }}",
+        "env_vars_json": {"API_TOKEN": "Bearer-prefix {{ secrets.API_TOKEN }}", "MODE": "fast"}})
+    assert changes(client)[0]["after"] == {"env_vars": {"API_TOKEN": "changed", "MODE": "••••••"}}
+
+    client.put("/api/settings", json={"notify_webhook_url": address})
+    client.put("/api/settings", json={"notify_webhook_url": "{{ secrets.API_WEBHOOK }}"})
+    moved = changes(client)[0]
+    assert moved["kind"] == "settings"
+    assert moved["before"] == {"notify_webhook_url": "https://hooks.example.invalid/…"}
+    assert moved["after"] == {"notify_webhook_url": "{{ secrets.API_WEBHOOK }}"}
+
+    stored = json.dumps(changes(client))
+    assert SECRET not in stored and "services/plain" not in stored and "Bearer-prefix" not in stored
+
+
+def test_the_change_log_records_the_task_environment_settings(client):
+    saved = client.put("/api/settings", json={"clean_task_env": True,
+                                              "task_env_pass_through": ["HTTPS_PROXY"]})
+    assert saved.status_code == 200
+    entry = changes(client)[0]
+    assert (entry["action"], entry["kind"]) == ("updated", "settings")
+    assert entry["before"] == {"clean_task_env": False, "task_env_pass_through": []}
+    assert entry["after"] == {"clean_task_env": True, "task_env_pass_through": ["HTTPS_PROXY"]}
+
+
+def test_applying_a_file_records_where_its_variables_are_available(client):
+    make_workflow(client, "nightly")
+    with SessionLocal() as db:
+        from runrail import changelog
+        with changelog.watching(db, "applied", "workflows.yaml"):
+            apply_workflows(db, {"variables": [{"name": "REGION", "value": "applied-value",
+                                               "available_to": {"workflows": ["nightly"]}}]})
+    made = next(e for e in changes(client) if e["kind"] == "variable")
+    assert made["after"] == {"name": "REGION", "secret": False, "available_to": ["workflow nightly"]}
+    assert "applied-value" not in json.dumps(changes(client))
+
+
 # ─── Below full access ──────────────────────────────────────────────────
 
 

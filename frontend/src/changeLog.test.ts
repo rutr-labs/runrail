@@ -52,6 +52,10 @@ describe('valueText', () => {
     expect(valueText(true)).toBe('Yes');
     expect(valueText(false)).toBe('No');
     expect(valueText(['a', 'b'])).toBe('a, b');
+    // Where a variable is available arrives as words or a list of named places.
+    expect(valueText(['project etl', 'workflow nightly'])).toBe('project etl, workflow nightly');
+    expect(fieldLabel('available_to')).toBe('Available to');
+    expect(fieldLabel('task_env_pass_through')).toBe('Pass through');
     expect(valueText({ REGION: '••••••', TOKEN: 'changed' })).toBe('REGION=••••••\nTOKEN=changed');
     expect(valueText([{ days: ['mon'], start: '09:00' }])).toBe('[{"days":["mon"],"start":"09:00"}]');
   });
