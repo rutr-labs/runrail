@@ -23,6 +23,9 @@ export type Run = {
    *  also gets that run's workflow, named. */
   triggered_by_run_id?: number | null;
   triggered_by?: { run_id: number; workflow_id: number; workflow_name: string | null } | null;
+  /** Who started it by hand: the owner, a token's name, or the OS account
+   *  for `runrail run`. Null for a scheduled or chained run. */
+  started_by?: string | null;
 };
 
 export type TaskRun = {
