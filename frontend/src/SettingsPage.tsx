@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react';
 import {
   Archive, Bell, BellOff, CalendarClock, Check, Copy, Cpu, Database, Download, ExternalLink, Eye,
-  EyeOff, FileArchive, FileCode2, HardDrive, KeyRound, Lock, Minus, Moon, Pause, Pencil, Play, Plus,
+  EyeOff, FileArchive, FileCode2, HardDrive, KeyRound, Lock, Minus, PackageOpen, Moon, Pause, Pencil, Play, Plus,
   LogOut, RefreshCw, Server, ShieldCheck, Sun, Trash2, Upload,
 } from 'lucide-react';
 import clsx from 'clsx';
@@ -16,12 +16,15 @@ import { useLive } from './live';
 import { formatDate, timeAgo, viewerZone } from './format';
 import { Button } from './components/ui';
 import { useToast } from './components/toast';
+import { WebhookInput } from './components/SecretOffer';
 import {
   CODE_TRACKING_OPTIONS, MASK, RETENTION_PRESETS, basename, cleanupLine, eventLabel, keyLine,
   lastCleanupLine, formatCountdown, formatSize, formatUptime, groupEvents, lockedNote, overrideLine,
   parseCount, parseDays, pausedBanner, provenance, quietSpans, restoreSummaryLine,
   retentionSentence, sameValue, secretValueProblem, settledSentence, storageSegments,
   systemHeadline, variableNameProblem, type CodeTracking, type VariableRow, type VariablesResponse,
+  EVERYTHING, NOWHERE, PLACE_KINDS, availableLine, parseNames, receivedLine, referredLine,
+  type AvailableTo, type PlaceKind, type Places,
   type BackupPreview, type CleanupState, type LastCleanup, type NotifyTestResult, type QuietHours,
   type RestorePoint, type RestoreSummary, type RetentionPreview, type Setting, type SettingKey,
   type SettingValues, type SettingsResponse, type SystemStatus,
@@ -131,6 +134,7 @@ export function SettingsPage() {
             </>
           )}
           {full && <VariablesSection />}
+          {settings && full && <TaskEnvironmentGroup settings={settings} now={now} onSaved={onSaved} />}
           <AccessSection />
           {full && <BackupSection home={status?.home ?? null} />}
           <AppearanceSection />
@@ -144,7 +148,7 @@ export function SettingsPage() {
 /** The sections, by the label each one carries, in page order. */
 /** The ones every signed-in browser sees; the rest change things. */
 const OPEN_SECTIONS = ['Access', 'Appearance'];
-const SECTIONS = ['Workers', 'Retention', 'Notifications', 'Code tracking', 'Variables and secrets', 'Access', 'Backup and restore', 'Appearance'];
+const SECTIONS = ['Workers', 'Retention', 'Notifications', 'Code tracking', 'Variables and secrets', 'Task environment', 'Access', 'Backup and restore', 'Appearance'];
 
 function jumpTo(label: string) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -645,8 +649,9 @@ function NotificationsGroup({ settings, eventKinds, now, onSaved }: GroupProps &
       <div className="notify-layout">
         <div className="form-stack">
           <SettingField setting={webhook} now={now} htmlFor="setting-webhook-url">
-            <input id="setting-webhook-url" type="url" value={urlText} disabled={webhook.locked} placeholder="https://hooks.slack.com/services/…"
-                   onChange={e => setUrlText(e.target.value)} />
+            <WebhookInput id="setting-webhook-url" value={urlText} onChange={setUrlText} disabled={webhook.locked}
+                          hint="alerts webhook" placeholder="https://hooks.slack.com/services/…"
+                          onMoved={reference => void save(unlocked(settings, { notify_webhook_url: reference }))} />
             <div className="webhook-test">
               <button type="button" className="btn btn-ghost btn-sm" disabled={test.busy || !savedUrl} onClick={sendTest}
                       title={savedUrl ? 'Post a test message to the saved webhook' : 'Save a webhook first'}>
@@ -655,8 +660,8 @@ function NotificationsGroup({ settings, eventKinds, now, onSaved }: GroupProps &
               {r && (typeof r === 'string'
                 ? <small className="webhook-test-result is-bad">{r}</small>
                 : r.ok
-                  ? <small className="webhook-test-result is-ok">Delivered to {r.url_host}.</small>
-                  : <small className="webhook-test-result is-bad">{r.url_host} answered: {r.error}</small>)}
+                  ? <small className="webhook-test-result is-ok">{r.url_host ? `Delivered to ${r.url_host}.` : 'Delivered.'}</small>
+                  : <small className="webhook-test-result is-bad">{r.url_host ? `${r.url_host} answered: ${r.error}` : r.error}</small>)}
               {!r && urlText.trim() && urlText.trim() !== savedUrl && <small className="muted">Save first to test this URL.</small>}
             </div>
           </SettingField>
@@ -768,22 +773,23 @@ function VariablesSection() {
       .catch(error => setLoadError(reasonOf(error, 'Could not load variables')));
   }, []);
   const rows = data?.variables ?? [];
-  const names = rows.map(r => r.name);
+  const places = data?.places ?? NO_PLACES;
   const secrets = rows.filter(r => r.secret).length;
   const key = data?.key;
   return (
     <section className="settings-section settings-section--wide settings-vars" aria-label="Variables and secrets">
       <SectionHead icon={<KeyRound size={15} />} title="Variables & secrets">
-        Every task and service gets these as environment variables. An environment&apos;s or a service&apos;s own variables win over them.
+        Tasks and services get these as environment variables: all of them, or only the ones you choose.
+        A project&apos;s own variables win over the global ones, then an environment&apos;s, then a service&apos;s.
       </SectionHead>
       {loadError && <p className="settings-error" role="alert">{loadError}</p>}
       {key?.problem && <div className="callout callout--warning" role="alert">{keyLine(key)}</div>}
-      <AddVariable taken={names} onSaved={setData} />
+      <AddVariable rows={rows} places={places} onSaved={setData} />
       {data && (rows.length === 0 ? (
         <p className="vars-empty">Nothing yet. Add a database host, a folder, an API token — anything your scripts read from the environment.</p>
       ) : (
         <ul className="vars-list" aria-label="Saved variables">
-          {rows.map(row => <VariableItem key={row.id} row={row} onSaved={setData} />)}
+          {rows.map(row => <VariableItem key={row.id} row={row} places={places} onSaved={setData} />)}
         </ul>
       ))}
       {key && (
@@ -794,10 +800,71 @@ function VariablesSection() {
           </p>
           <p className="vars-foot-line">
             Read them as <code>$NAME</code>, <code>%NAME%</code> in Windows commands, or <code>os.environ[&quot;NAME&quot;]</code> in Python.
+            A service&apos;s or an environment&apos;s variable, or a webhook address, can take its value from a secret: <code>{'{{ secrets.NAME }}'}</code>.
+          </p>
+          <p className="vars-foot-line">
+            Choosing where a secret is available keeps it out of environments that have no use for it. It guards against
+            accidents, such as a script that prints its environment. It is not a wall between workflows: tasks run as
+            your user, which can read RunRail&apos;s data folder.
           </p>
         </div>
       )}
     </section>
+  );
+}
+
+const NO_PLACES: Places = { projects: [], workflows: [], services: [] };
+
+/** Where a variable goes. `value` is null until a choice is made, which is
+ *  how a new secret starts: it is not handed to everything by default. */
+function ScopeChooser({ id, value, onChange, places }: {
+  id: string; value: AvailableTo | null; onChange: (next: AvailableTo) => void; places: Places;
+}) {
+  const chosen = value != null && !value.everything;
+  const toggle = (kind: PlaceKind, placeId: number, on: boolean) => {
+    const current = value ?? NOWHERE;
+    onChange({ ...current, everything: false,
+               [kind]: on ? [...current[kind].filter(i => i !== placeId), placeId] : current[kind].filter(i => i !== placeId) });
+  };
+  const kinds = PLACE_KINDS.filter(({ kind }) => places[kind].length > 0);
+  return (
+    <div className="vars-scope" role="group" aria-label="Available to">
+      <div className="vars-scope-kind">
+        <span className="vars-scope-label">Available to</span>
+        <div className="vars-kind">
+          <button type="button" aria-pressed={value?.everything === true} className={clsx(value?.everything && 'is-on')}
+                  onClick={() => onChange(EVERYTHING)}>Everything</button>
+          <button type="button" aria-pressed={chosen} className={clsx(chosen && 'is-on')}
+                  onClick={() => onChange(value && !value.everything ? value : NOWHERE)}>Chosen places</button>
+        </div>
+        {value == null && <span className="settings-hint">Choose where this secret goes.</span>}
+        {value?.everything && <span className="settings-hint">Every task and service gets it.</span>}
+      </div>
+      {chosen && (kinds.length === 0 ? (
+        <span className="settings-hint">There are no projects, workflows or services to choose yet. Until there are, it is used only where a value refers to it.</span>
+      ) : (
+        <div className="event-groups">
+          {kinds.map(({ kind, title }) => (
+            <div key={kind} className="event-group">
+              <span className="event-group-title">{title}</span>
+              <div className="event-chips">
+                {places[kind].map(place => {
+                  const on = value[kind].includes(place.id);
+                  return (
+                    <label key={place.id} className={clsx('event-chip', on && 'is-on')}>
+                      <input type="checkbox" id={`${id}-${kind}-${place.id}`} checked={on}
+                             onChange={e => toggle(kind, place.id, e.target.checked)} />
+                      <span className="event-chip-box">{on && <Check size={11} />}</span>
+                      {place.name}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -828,32 +895,41 @@ function ValueInput({ id, value, onChange, secret, placeholder, autoFocus }: {
   );
 }
 
-function AddVariable({ taken, onSaved }: { taken: string[]; onSaved: (next: VariablesResponse) => void }) {
+function AddVariable({ rows, places, onSaved }: { rows: VariableRow[]; places: Places; onSaved: (next: VariablesResponse) => void }) {
   const { toast } = useToast();
   const [name, setName] = useState('');
   const [value, setValue] = useState('');
   const [note, setNote] = useState('');
   const [secret, setSecret] = useState(false);
+  // A project's own variable, or (null) a global one with a choice of where it goes.
+  const [projectId, setProjectId] = useState<number | null>(null);
+  // A plain variable goes everywhere unless narrowed. A secret has to be placed.
+  const [scope, setScope] = useState<AvailableTo | null>(EVERYTHING);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const setKind = (next: boolean) => { setSecret(next); setScope(next ? null : EVERYTHING); };
+  const taken = rows.filter(r => r.project_id === projectId).map(r => r.name);
   const problem = variableNameProblem(name, taken) ?? secretValueProblem(value, secret);
-  const ready = name.trim() !== '' && !problem && !busy && (!secret || value !== '');
+  const placed = projectId != null || scope != null;
+  const ready = name.trim() !== '' && !problem && !busy && (!secret || value !== '') && placed;
   const submit = async (e: { preventDefault: () => void }) => {
     e.preventDefault();
     if (!ready) return;
     setBusy(true); setError(null);
     try {
-      const saved = await send<VariablesResponse>('/variables', 'POST',
-        { name: name.trim(), value, secret, description: note.trim() || null });
+      const saved = await send<VariablesResponse>('/variables', 'POST', {
+        name: name.trim(), value, secret, description: note.trim() || null,
+        ...(projectId != null ? { project_id: projectId } : { available_to: scope }),
+      });
       onSaved(saved);
       toast(secret ? `Secret ${name.trim()} saved` : `Variable ${name.trim()} saved`);
-      setName(''); setValue(''); setNote('');
+      setName(''); setValue(''); setNote(''); setScope(secret ? null : EVERYTHING);
     } catch (caught) { setError(reasonOf(caught, 'Could not save')); }
     finally { setBusy(false); }
   };
   return (
     <form className="vars-add" onSubmit={submit} aria-label="Add a variable">
-      <KindSwitch secret={secret} onChange={setSecret} />
+      <KindSwitch secret={secret} onChange={setKind} />
       <label className="field vars-add-name"><span>Name</span>
         <input value={name} placeholder={secret ? 'DB_PASSWORD' : 'DATA_DIR'} autoComplete="off" spellCheck={false}
                onChange={e => setName(e.target.value)} />
@@ -866,42 +942,62 @@ function AddVariable({ taken, onSaved }: { taken: string[]; onSaved: (next: Vari
         <input value={note} placeholder="What it is for" onChange={e => setNote(e.target.value)} />
       </label>
       <Button type="submit" disabled={!ready}><Plus size={13} /> {busy ? 'Saving…' : 'Add'}</Button>
+      <div className="vars-add-scope">
+        {places.projects.length > 0 && (
+          <label className="field vars-add-owner"><span>Belongs to</span>
+            <select value={projectId ?? ''} aria-label="Belongs to"
+                    onChange={e => setProjectId(e.target.value === '' ? null : Number(e.target.value))}>
+              <option value="">All of RunRail</option>
+              {places.projects.map(project => <option key={project.id} value={project.id}>Project {project.name}</option>)}
+            </select>
+          </label>
+        )}
+        {projectId == null
+          ? <ScopeChooser id="new-variable-scope" value={scope} onChange={setScope} places={places} />
+          : <span className="settings-hint">Only this project&apos;s tasks and services get it, and it wins over a global one of the same name.</span>}
+      </div>
       {(error || (name.trim() && problem)) && <p className="settings-error vars-add-error" role="alert">{error ?? problem}</p>}
     </form>
   );
 }
 
-function VariableItem({ row, onSaved }: { row: VariableRow; onSaved: (next: VariablesResponse) => void }) {
+function VariableItem({ row, places, onSaved }: { row: VariableRow; places: Places; onSaved: (next: VariablesResponse) => void }) {
   const { toast } = useToast();
   const now = useNow(true, 60_000);
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
+  const [scope, setScope] = useState<AvailableTo | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const start = () => { setValue(row.secret ? '' : row.value ?? ''); setError(null); setEditing(true); };
+  const start = () => { setValue(row.secret ? '' : row.value ?? ''); setError(null); setScope(null); setEditing(true); };
   const run = async (action: () => Promise<VariablesResponse>, done: string) => {
     setBusy(true); setError(null);
-    try { onSaved(await action()); setEditing(false); toast(done); }
+    try { onSaved(await action()); setEditing(false); setScope(null); toast(done); }
     catch (caught) { setError(reasonOf(caught, 'Could not save')); }
     finally { setBusy(false); }
   };
   const save = () => run(() => send<VariablesResponse>(`/variables/${row.id}`, 'PATCH', { value }),
                          row.secret ? `Secret ${row.name} replaced` : `Variable ${row.name} saved`);
+  const saveScope = () => scope && run(() => send<VariablesResponse>(`/variables/${row.id}`, 'PATCH', { available_to: scope }),
+                                       `${row.name} is now available to ${availableLine({ ...row, available_to: scope }, places).toLowerCase()}`);
   const makeSecret = () => {
     if (!confirm(`Make ${row.name} a secret? Its value will be encrypted, hidden in logs, and never shown again.`)) return;
     void run(() => send<VariablesResponse>(`/variables/${row.id}`, 'PATCH', { secret: true }), `${row.name} is now a secret`);
   };
   const remove = () => {
-    if (!confirm(`Delete ${row.name}? Tasks and services started from now on will not get it.`)) return;
+    const used = row.referred_in.length > 0 ? ` ${referredLine(row.referred_in)}, which will stop working.` : '';
+    if (!confirm(`Delete ${row.name}? Tasks and services started from now on will not get it.${used}`)) return;
     void run(() => send<VariablesResponse>(`/variables/${row.id}`, 'DELETE'), `${row.name} deleted`);
   };
   const valueProblem = secretValueProblem(value, row.secret);
   const override = overrideLine(row.overridden_in);
+  const referred = referredLine(row.referred_in);
   return (
     <li className={clsx('vars-item', row.secret && 'is-secret', row.problem && 'has-problem')}>
       <div className="vars-item-name">
         <code>{row.name}</code>
         {row.secret && <span className="vars-badge"><Lock size={10} /> Secret</span>}
+        {row.project && <span className="vars-badge vars-badge--project">Project {row.project}</span>}
         {row.description && <span className="vars-note">{row.description}</span>}
       </div>
       <div className="vars-item-value">
@@ -920,6 +1016,26 @@ function VariableItem({ row, onSaved }: { row: VariableRow; onSaved: (next: Vari
           <span className="vars-plain" title={row.value ?? ''}>{row.value === '' ? <em>empty</em> : row.value}</span>
         )}
         {(error || (editing && valueProblem)) && <small className="settings-error" role="alert">{error ?? valueProblem}</small>}
+        {!editing && (
+          <small className="vars-override vars-where">
+            Available to: {availableLine(row, places)}
+            {row.project_id == null && scope == null && (
+              <button type="button" className="text-button" onClick={() => { setError(null); setScope(row.available_to); }}
+                      aria-label={`Change where ${row.name} is available`}>Change</button>
+            )}
+          </small>
+        )}
+        {scope != null && !editing && (
+          <div className="vars-scope-edit">
+            <ScopeChooser id={`variable-${row.id}-scope`} value={scope} onChange={setScope} places={places} />
+            <div className="settings-inline-actions">
+              <Button size="sm" onClick={() => void saveScope()} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+              <Button variant="ghost" size="sm" onClick={() => setScope(null)} disabled={busy}>Cancel</Button>
+            </div>
+          </div>
+        )}
+        {referred && !editing && <small className="vars-override">{referred}</small>}
+        {!editing && <small className="vars-override">{receivedLine(row, now)}</small>}
         {override && !editing && <small className="vars-override">{override}</small>}
       </div>
       {!editing && (
@@ -937,6 +1053,51 @@ function VariableItem({ row, onSaved }: { row: VariableRow; onSaved: (next: Vari
         </div>
       )}
     </li>
+  );
+}
+
+/* ─── Task environment ────────────────────────────────────── */
+
+/** What tasks and services inherit from RunRail's own environment: all of
+ *  it, or only what a program needs to start plus the names listed here. */
+function TaskEnvironmentGroup({ settings, now, onSaved }: GroupProps) {
+  const clean = settings.get('clean_task_env');
+  const pass = settings.get('task_env_pass_through');
+  const savedClean = valueOf(settings, 'clean_task_env') ?? false;
+  const savedPass = valueOf(settings, 'task_env_pass_through') ?? [];
+  const [on, setOn] = useState(savedClean);
+  const [text, setText] = useState(savedPass.join(' '));
+  useEffect(() => { setOn(savedClean); }, [savedClean]);
+  useEffect(() => { setText(savedPass.join(' ')); }, [pass?.value]);
+  const { save, saving, error } = useGroupSave(onSaved);
+  if (!clean || !pass) return null;
+  const names = parseNames(text);
+  const dirty = on !== savedClean || !sameValue(names, savedPass);
+  return (
+    <section className="settings-section settings-group settings-group--wide" aria-label="Task environment">
+      <SectionHead icon={<PackageOpen size={15} />} title="Task environment">
+        What tasks and services inherit from the environment RunRail itself was started in, besides your variables and secrets.
+      </SectionHead>
+      <div className="form-stack">
+        <SettingField setting={clean} now={now}>
+          <div className="settings-toggle-row">
+            <span className="settings-hint">
+              {on ? 'On: only PATH, home, temp and locale are passed on, plus the names below'
+                  : 'Off: tasks inherit everything in RunRail\'s own environment'}
+            </span>
+            <Toggle id="setting-clean-task-env" label={clean.title} checked={on} disabled={clean.locked} onChange={setOn} />
+          </div>
+        </SettingField>
+        <SettingField setting={pass} now={now} htmlFor="setting-pass-through">
+          <input id="setting-pass-through" type="text" value={text} disabled={pass.locked} spellCheck={false} autoComplete="off"
+                 placeholder="HTTPS_PROXY SSL_CERT_FILE" onChange={e => setText(e.target.value)} />
+        </SettingField>
+      </div>
+      <GroupFooter error={error} dirty={dirty}>
+        <Button onClick={() => save(unlocked(settings, { clean_task_env: on, task_env_pass_through: names }))}
+                disabled={!dirty || saving}>{saving ? 'Saving…' : 'Save'}</Button>
+      </GroupFooter>
+    </section>
   );
 }
 
@@ -1214,7 +1375,9 @@ function BackupSection({ home }: { home: string | null }) {
                 <div className="restore-summary" role="status">
                   <strong><ShieldCheck size={13} /> Restored: {restoreSummaryLine(summary)}</strong>
                   {Object.entries(summary).filter(([, names]) => names.length > 0).map(([bucket, names]) => (
-                    <div key={bucket} className="muted">{bucket}: {names.join(', ')}</div>
+                    bucket === 'missing'
+                      ? names.map(line => <div key={line} className="restore-missing">{line}</div>)
+                      : <div key={bucket} className="muted">{bucket}: {names.join(', ')}</div>
                   ))}
                   <div><Button variant="ghost" size="sm" onClick={reset}>Done</Button></div>
                 </div>

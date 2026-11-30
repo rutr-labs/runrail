@@ -7,6 +7,7 @@ import {
   EVENT_LABELS, eventLabel, formatCountdown, formatSize, formatUptime, lockedNote, parseCount, parseDays,
   pausedBanner, provenance, restoreSummaryLine, retentionSentence, sameValue,
   keyLine, overrideLine, secretValueProblem, variableNameProblem,
+  EVERYTHING, NOWHERE, availableLine, parseNames, receivedLine, referredLine, type Places,
   type RetentionPreview, type SecretsKey, type Setting,
 } from './settingsModel';
 
@@ -289,5 +290,44 @@ describe('variables', () => {
     expect(keyLine({ ...key, source: 'environment' })).toBe('Encrypted with the key in RUNRAIL_SECRETS_KEY.');
     expect(keyLine({ ...key, source: null })).toMatch(/when the first secret is saved/);
     expect(keyLine({ ...key, problem: 'damaged' })).toBe('The secrets key cannot be read: damaged');
+  });
+
+  const places: Places = {
+    projects: [{ id: 1, name: 'etl' }],
+    workflows: [{ id: 7, name: 'nightly' }, { id: 8, name: 'hourly' }],
+    services: [{ id: 3, name: 'api' }],
+  };
+  const row = { project: null, project_id: null, secret: true, available_to: EVERYTHING };
+
+  test('where a variable is available reads as a few words', () => {
+    expect(availableLine(row, places)).toBe('Everything');
+    expect(availableLine({ ...row, available_to: { ...NOWHERE, workflows: [7] } }, places)).toBe('workflow nightly');
+    expect(availableLine({ ...row, available_to: { everything: false, projects: [1], workflows: [7], services: [3] } }, places))
+      .toBe('project etl, workflow nightly and service api');
+    expect(availableLine({ ...row, project: 'etl', project_id: 1 }, places)).toBe('Project etl only');
+  });
+
+  test('a secret chosen for nowhere is still used where a value refers to it', () => {
+    expect(availableLine({ ...row, available_to: NOWHERE }, places)).toBe('Only where a value refers to it');
+    expect(availableLine({ ...row, secret: false, available_to: NOWHERE }, places)).toBe('Nothing yet');
+    // A workflow that has since been deleted is not named.
+    expect(availableLine({ ...row, available_to: { ...NOWHERE, workflows: [99] } }, places)).toBe('Only where a value refers to it');
+    expect(referredLine([])).toBeNull();
+    expect(referredLine(["service api's alerts", 'the default webhook']))
+      .toBe("Referred to by service api's alerts and the default webhook");
+  });
+
+  test('when it was last received, and by what', () => {
+    const now = Date.parse('2026-11-30T12:00:00Z');
+    expect(receivedLine({ last_received_at: null, last_received_run_id: null }, now)).toBe('Not received by anything yet');
+    expect(receivedLine({ last_received_at: '2026-11-30T10:00:00Z', last_received_run_id: 812 }, now))
+      .toMatch(/^Last received .*, by run #812$/);
+    expect(receivedLine({ last_received_at: '2026-11-30T10:00:00Z', last_received_run_id: null }, now))
+      .toMatch(/, by a service$/);
+  });
+
+  test('pass-through names are split on commas and spaces', () => {
+    expect(parseNames(' HTTPS_PROXY, SSL_CERT_FILE\nHTTPS_PROXY ')).toEqual(['HTTPS_PROXY', 'SSL_CERT_FILE']);
+    expect(parseNames('')).toEqual([]);
   });
 });

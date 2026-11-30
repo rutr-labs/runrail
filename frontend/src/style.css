@@ -4314,6 +4314,35 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .vars-item-actions { display: flex; gap: 4px; }
 .vars-item-actions .icon-button { width: 30px; height: 30px; }
 .icon-button.is-danger:hover { color: var(--danger); border-color: var(--danger-border); background: var(--danger-soft); }
+/* Where a variable goes: everything, or chosen projects, workflows and services. */
+.vars-add-scope { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-start; }
+.vars-add-owner { min-width: 180px; }
+.vars-scope { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: min(320px, 100%); }
+.vars-scope-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.vars-scope-kind .vars-kind { align-self: center; height: 32px; }
+.vars-scope-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.vars-scope-edit {
+  display: flex; flex-direction: column; gap: 10px; margin-top: 4px; padding: 10px 12px;
+  border-radius: var(--r-md, 10px); background: var(--bg-input); border: 1px solid var(--border);
+}
+.vars-where { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.vars-where .text-button { font-size: 11.5px; }
+.vars-badge--project { color: var(--text-2); background: var(--bg-input); border-color: var(--border-strong); }
+.restore-missing { font-size: 12.5px; color: var(--warning); }
+
+/* "Move to a secret", under a field that holds a credential in plain text. */
+.secret-offer { display: block; font-size: 12px; color: var(--text-3); line-height: 1.6; }
+.secret-offer > svg { vertical-align: -1px; margin-right: 2px; color: var(--accent); }
+.secret-offer code { font-size: 11.5px; }
+
+/* What an attempt was started with, on the run page: names only. */
+.run-task-received { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.run-task-received code {
+  display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 6px;
+  font-size: 11px; color: var(--text-2); background: var(--bg-input); border: 1px solid var(--border);
+}
+.run-task-received code.is-secret { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
+
 .vars-foot { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; }
 .vars-foot-line { margin: 0; font-size: 12.5px; color: var(--text-2); line-height: 1.75; }
 .vars-foot-line > svg { vertical-align: -2px; margin-right: 2px; }
