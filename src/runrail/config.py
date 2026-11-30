@@ -64,6 +64,11 @@ class Settings(BaseSettings):
     # A certificate and its key (PEM files) to serve HTTPS directly.
     ssl_certfile: Path | None = None
     ssl_keyfile: Path | None = None
+    # Start tasks and services with only the basics from RunRail's own
+    # environment, plus the names in task_env_pass_through (comma-separated).
+    # Pins the Settings page choice when set; the Docker image sets it.
+    clean_task_env: bool = False
+    task_env_pass_through: str | None = None
     # What tasks record of their code for run comparisons: auto, files or off.
     # Pins the Settings page choice when set.
     code_tracking: str | None = None
