@@ -55,7 +55,7 @@ runrail apply hello.yml
 runrail run hello
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080). The run is in the history with its logs, and the schedule fires again inside five minutes. The YAML is optional, by the way: everything in that file can be done in the UI, and most things are easier there.
+`runrail serve` prints a sign-in link and opens it in your browser; the browser stays signed in after that. The run is in the history with its logs, and the schedule fires again inside five minutes. The YAML is optional, by the way: everything in that file can be done in the UI, and most things are easier there.
 
 A few workflows later, the Now page looks like this. Its headline is the one thing that matters most right now, and below it the page answers three questions in order: what needs you (a service down, a run waiting for approval, a workflow that keeps failing, each with the button that deals with it), what is in motion (every running run against how long that workflow usually takes), and how it has been going.
 
@@ -208,12 +208,47 @@ runrail backup --out tonight.zip                 # configuration + database snap
 runrail restore tonight.zip                      # put that database back (with the server stopped)
 runrail cleanup --older-than-days 30 --dry-run   # prune old runs, logs and artifacts
 runrail status
+runrail token                                    # the sign-in link again; --reset makes a new one
 
 # or split the process up
 runrail api
 runrail scheduler
 runrail worker --concurrency 8
 ```
+
+## Signing in
+
+RunRail runs commands, so it asks who is calling. There are no passwords to set up:
+
+- **You** sign in with a link. `runrail serve` prints it and opens it; `runrail token` prints it again. The browser trades the token in the link for a cookie, the token leaves the address bar, and you stay signed in for 30 days after your last visit. `runrail token --reset` makes a new link and signs every browser out.
+- **Everything else** gets a token of its own, made in Settings → Access with a name, an expiry and one of three scopes:
+
+| Scope | Can |
+|---|---|
+| `read` | See workflows, runs and logs. Webhook addresses and environment values are hidden. |
+| `run` | The same, plus start, retry, cancel, approve, pause and restart. |
+| `full` | Everything, including editing workflows, secrets, settings and tokens. |
+
+A script sends its token in a header:
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/workflows/12/run \
+  -H "Authorization: Bearer $RUNRAIL_API_TOKEN" -H "Content-Type: application/json" -d '{"parameters": {}}'
+```
+
+A token is shown once, when it is made, and RunRail keeps only a digest of it. The Access list shows when each was last used, and revoking one takes effect at once.
+
+The CLI needs no token. It works on the data folder directly, and whoever can read that folder already has everything in it.
+
+**On a server other people open**, serve HTTPS, so tokens are not readable on the network. Either give RunRail a certificate:
+
+```bash
+runrail serve --host 0.0.0.0 --ssl-certfile runrail.pem --ssl-keyfile runrail.key
+```
+
+or put an HTTPS proxy in front and set `RUNRAIL_PUBLIC_URL` to its `https://` address. RunRail warns at start, and in Settings → Access, when it is reachable over plain HTTP. Sign-in can be turned off with `RUNRAIL_SIGN_IN=false` only while RunRail listens on the machine itself; it will not start that way on a network address.
+
+In Docker, get the link with `docker compose exec runrail runrail token`.
 
 ## Notifications
 
@@ -259,6 +294,9 @@ An environment variable pins a setting: the page shows it locked and names the v
 | `RUNRAIL_ALLOWED_HOSTS` | unset; more names RunRail answers to, comma-separated (loopback names and IP addresses always work) |
 | `RUNRAIL_BROWSE_ROOT` | user home; limits the UI file picker |
 | `RUNRAIL_SQLITE_DB_PATH` | unset; the database SQL tasks run against, unless the task sets `sqlite_db_path` |
+| `RUNRAIL_SIGN_IN` | on; `false` is accepted only while listening on this machine |
+| `RUNRAIL_TOKEN` | unset; your sign-in token (32 characters or more), instead of `$RUNRAIL_HOME/sign-in.token` |
+| `RUNRAIL_SSL_CERTFILE` / `RUNRAIL_SSL_KEYFILE` | unset; a certificate and its key, to serve HTTPS directly |
 | `RUNRAIL_SECRETS_KEY` | unset; the key secrets are encrypted with, instead of `$RUNRAIL_HOME/secrets.key` |
 | `RUNRAIL_CODE_TRACKING` | unset (the Settings choice, `auto` by default); `auto`, `files` or `off` |
 
@@ -282,7 +320,7 @@ Secrets travel inside the database, encrypted; the key stays out of a backup unl
 
 ## Worth knowing
 
-- It's built for one person on one machine. There are no accounts and no roles, by choice rather than omission. If you expose the port beyond localhost, put something in front of it that handles authentication, and narrow `RUNRAIL_BROWSE_ROOT` while you're there.
+- It's built for one person or a small team on one machine. There is one owner and there are tokens with scopes, not user accounts. Anyone with full access can run any command as the user RunRail runs as, so give `full` tokens the way you would give a shell. If you open the port beyond localhost, serve HTTPS (see [Signing in](#signing-in)) and narrow `RUNRAIL_BROWSE_ROOT` while you're there.
 - RunRail answers only to `localhost`, IP addresses and the names you give it, which is what stops a website from reaching it through DNS rebinding. If you reach it by a domain name (`runrail.mycompany.com`), set `RUNRAIL_PUBLIC_URL` to that address or add the name to `RUNRAIL_ALLOWED_HOSTS`.
 - Work runs on a single machine. Plenty happens in parallel there, but there are no remote workers.
 - SQL tasks run against SQLite only.
