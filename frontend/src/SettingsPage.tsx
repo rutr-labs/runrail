@@ -2,10 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, ty
 import {
   Archive, Bell, BellOff, CalendarClock, Check, Copy, Cpu, Database, Download, ExternalLink, Eye,
   EyeOff, FileArchive, FileCode2, HardDrive, KeyRound, Lock, Minus, Moon, Pause, Pencil, Play, Plus,
-  RefreshCw, Server, ShieldCheck, Sun, Trash2, Upload,
+  LogOut, RefreshCw, Server, ShieldCheck, Sun, Trash2, Upload,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { ApiError, api, errorMessage, post, put } from './api';
+import {
+  EXPIRY_CHOICES, SCOPES, expiryLine, exposureNotice, scopeLabel, tokenNameProblem,
+  type AccessToken, type NewToken, type Scope, type TokensResponse,
+} from './access';
+import { useAuth, useCan } from './auth';
 import { useNow, useVisibleInterval } from './hooks';
 import { useLive } from './live';
 import { formatDate, timeAgo, viewerZone } from './format';
@@ -64,6 +69,8 @@ export function SettingsPage() {
   const [settings, setSettings] = useState<SettingsMap | null>(null);
   const [eventKinds, setEventKinds] = useState<string[]>([]);
   const now = useNow(true, 30_000);
+  const can = useCan();
+  const full = can('full');
 
   const loadStatus = useCallback((refresh = false) => {
     void api<SystemStatus>(`/system/status${refresh ? '?refresh=1' : ''}`)
@@ -104,12 +111,17 @@ export function SettingsPage() {
           two columns of unequal cards: settings are read top to bottom. */}
       <div className="settings-cols">
         <nav className="settings-nav" aria-label="Sections">
-          {SECTIONS.map(label => (
+          {SECTIONS.filter(label => full || OPEN_SECTIONS.includes(label)).map(label => (
             <button key={label} type="button" onClick={() => jumpTo(label)}>{label.replace(/ and .*/, '')}</button>
           ))}
         </nav>
         <div className="settings-stack">
-          {settings && (
+          {!full && (
+            <p className="settings-readonly">
+              Settings, variables and backups are changed with full access. This token shows who you are signed in as, and the theme.
+            </p>
+          )}
+          {settings && full && (
             <>
               <WorkersGroup settings={settings} now={now} onSaved={onSaved} />
               <RetentionGroup settings={settings} now={now} onSaved={onSaved} cleanup={status?.retention.cleanup}
@@ -118,8 +130,9 @@ export function SettingsPage() {
               <CodeTrackingGroup settings={settings} now={now} onSaved={onSaved} />
             </>
           )}
-          <VariablesSection />
-          <BackupSection home={status?.home ?? null} />
+          {full && <VariablesSection />}
+          <AccessSection />
+          {full && <BackupSection home={status?.home ?? null} />}
           <AppearanceSection />
         </div>
       </div>
@@ -129,7 +142,9 @@ export function SettingsPage() {
 }
 
 /** The sections, by the label each one carries, in page order. */
-const SECTIONS = ['Workers', 'Retention', 'Notifications', 'Code tracking', 'Variables and secrets', 'Backup and restore', 'Appearance'];
+/** The ones every signed-in browser sees; the rest change things. */
+const OPEN_SECTIONS = ['Access', 'Appearance'];
+const SECTIONS = ['Workers', 'Retention', 'Notifications', 'Code tracking', 'Variables and secrets', 'Access', 'Backup and restore', 'Appearance'];
 
 function jumpTo(label: string) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -178,6 +193,7 @@ function PathChip({ path, what }: { path: string; what: string }) {
 function SystemHero({ status, now, help, onChanged }: {
   status: SystemStatus | null; now: number; help: string | null; onChanged: (next: SystemStatus) => void;
 }) {
+  const can = useCan();
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const set = async (next: boolean) => {
@@ -209,9 +225,9 @@ function SystemHero({ status, now, help, onChanged }: {
       {paused ? (
         <div className="settings-pause-banner" role="status">
           <span>{pausedBanner(status.worker.running)}</span>
-          <Button onClick={() => set(false)} disabled={busy}><Play size={13} /> Resume</Button>
+          {can('run') && <Button onClick={() => set(false)} disabled={busy}><Play size={13} /> Resume</Button>}
         </div>
-      ) : (
+      ) : can('run') && (
         <div className="detail-actions settings-hero-action">
           <Button variant="ghost" className="settings-pause-btn" onClick={() => set(true)} disabled={busy}
                   title={help ?? undefined}>
@@ -921,6 +937,157 @@ function VariableItem({ row, onSaved }: { row: VariableRow; onSaved: (next: Vari
         </div>
       )}
     </li>
+  );
+}
+
+/* ─── Access ──────────────────────────────────────────────── */
+
+function AccessSection() {
+  const { toast } = useToast();
+  const now = useNow(true, 60_000);
+  const status = useAuth();
+  const [data, setData] = useState<TokensResponse | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [fresh, setFresh] = useState<NewToken | null>(null);
+  const full = status?.scope === 'full';
+
+  const load = useCallback(() => {
+    void api<TokensResponse>('/access/tokens').then(next => { setData(next); setLoadError(null); })
+      .catch(error => setLoadError(reasonOf(error, 'Could not load tokens')));
+  }, []);
+  useEffect(() => { if (full) load(); }, [full, load]);
+
+  const signOut = () => {
+    void post('/auth/sign-out', {}).then(() => window.location.assign('/'))
+      .catch(error => toast(reasonOf(error, 'Could not sign out'), 'error'));
+  };
+  const revoke = (token: AccessToken) => {
+    if (!confirm(`Revoke "${token.name}"? Whatever uses it stops working straight away.`)) return;
+    void send<void>(`/access/tokens/${token.id}`, 'DELETE')
+      .then(() => { if (fresh?.id === token.id) setFresh(null); toast(`${token.name} revoked`); load(); })
+      .catch(error => toast(reasonOf(error, 'Could not revoke'), 'error'));
+  };
+  const notice = status ? exposureNotice(status) : null;
+
+  return (
+    <section className="settings-section settings-section--wide settings-access" aria-label="Access">
+      <SectionHead icon={<ShieldCheck size={15} />} title="Access">
+        Who can open this RunRail. You sign in with a link; a script, a shared screen or a colleague gets a token of their own.
+      </SectionHead>
+      {notice && <div className="callout callout--warning" role="alert">{notice}</div>}
+      {status?.signed_in && status.sign_in_required && (
+        <p className="access-you">
+          <span>Signed in as <b>{status.name}</b>, with {scopeLabel(status.scope)} access.</span>
+          <Button variant="ghost" size="sm" onClick={signOut}><LogOut size={13} /> Sign out</Button>
+        </p>
+      )}
+      {status && !full && status.sign_in_required && (
+        <p className="vars-empty">Tokens are made and revoked with full access.</p>
+      )}
+      {loadError && <p className="settings-error" role="alert">{loadError}</p>}
+      {full && data && (
+        <>
+          <AddToken taken={data.tokens.map(t => t.name)} onCreated={created => { setFresh(created); load(); }} />
+          {fresh && <FreshToken token={fresh} onDone={() => setFresh(null)} />}
+          {data.tokens.length === 0 ? (
+            <p className="vars-empty">No tokens yet. Make one for a script that starts runs, or a read-only one for a screen on the wall.</p>
+          ) : (
+            <ul className="vars-list" aria-label="Tokens">
+              {data.tokens.map(token => (
+                <li key={token.id} className={clsx('vars-item access-item', token.expired && 'has-problem')}>
+                  <div className="vars-item-name">
+                    <b className="access-name">{token.name}</b>
+                    <span className="vars-badge">{scopeLabel(token.scope)}</span>
+                  </div>
+                  <div className="access-facts">
+                    <span title="The last four characters of the token"><code>…{token.hint}</code></span>
+                    <span>made {timeAgo(token.created_at, now)}</span>
+                    <span>{token.last_used_at ? `last used ${timeAgo(token.last_used_at, now)}` : 'never used'}</span>
+                    <span>{expiryLine(token, now)}</span>
+                  </div>
+                  <div className="vars-item-actions">
+                    <button type="button" className="icon-button is-danger" onClick={() => revoke(token)}
+                            title="Revoke" aria-label={`Revoke ${token.name}`}><Trash2 size={13} /></button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="vars-foot">
+            <p className="vars-foot-line">
+              <Lock size={12} /> A token is shown once, when it is made. RunRail keeps only a fingerprint of it, so a lost one is replaced, not recovered.
+            </p>
+            <p className="vars-foot-line">
+              {data.from_environment
+                ? <>Your own sign-in token comes from <code>RUNRAIL_TOKEN</code>. Change it there to sign every browser out.</>
+                : <>Your own link: <code>runrail token</code> prints it again, and <code>runrail token --reset</code> makes a new one and signs every browser out.</>}
+            </p>
+            <p className="vars-foot-line">
+              Scripts send a token as <code>Authorization: Bearer &lt;token&gt;</code>.
+            </p>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function AddToken({ taken, onCreated }: { taken: string[]; onCreated: (token: NewToken) => void }) {
+  const [name, setName] = useState('');
+  const [scope, setScope] = useState<Scope>('read');
+  const [expiry, setExpiry] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const problem = tokenNameProblem(name, taken);
+  const ready = name.trim() !== '' && !problem && !busy;
+  const submit = async (e: { preventDefault: () => void }) => {
+    e.preventDefault();
+    if (!ready) return;
+    setBusy(true); setError(null);
+    try {
+      onCreated(await send<NewToken>('/access/tokens', 'POST',
+        { name: name.trim(), scope, expires_in_days: EXPIRY_CHOICES[expiry].days }));
+      setName('');
+    } catch (caught) { setError(reasonOf(caught, 'Could not make the token')); }
+    finally { setBusy(false); }
+  };
+  return (
+    <form className="vars-add access-add" onSubmit={submit} aria-label="Make a token">
+      <label className="field"><span>Name</span>
+        <input value={name} placeholder="Deploy script" autoComplete="off" onChange={e => setName(e.target.value)} />
+      </label>
+      <label className="field"><span>Access</span>
+        <select value={scope} onChange={e => setScope(e.target.value as Scope)}>
+          {SCOPES.map(s => <option key={s.scope} value={s.scope}>{s.label}</option>)}
+        </select>
+      </label>
+      <label className="field"><span>Expires</span>
+        <select value={expiry} onChange={e => setExpiry(Number(e.target.value))}>
+          {EXPIRY_CHOICES.map((choice, index) => <option key={choice.label} value={index}>{choice.label}</option>)}
+        </select>
+      </label>
+      <Button type="submit" disabled={!ready}><Plus size={13} /> {busy ? 'Making…' : 'Make token'}</Button>
+      <p className="access-scope-note">{SCOPES.find(s => s.scope === scope)?.does}</p>
+      {(error || problem) && <p className="settings-error vars-add-error" role="alert">{error ?? problem}</p>}
+    </form>
+  );
+}
+
+/** The one time a token's value is on screen. */
+function FreshToken({ token, onDone }: { token: NewToken; onDone: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard?.writeText(token.token).then(() => setCopied(true)).catch(() => setCopied(false));
+  };
+  return (
+    <div className="callout access-fresh" role="status">
+      <p><b>{token.name}</b> is ready. Copy the token now: it is not shown again.</p>
+      <div className="access-fresh-row">
+        <code>{token.token}</code>
+        <Button size="sm" onClick={copy}>{copied ? <><Check size={13} /> Copied</> : <><Copy size={13} /> Copy</>}</Button>
+        <Button variant="ghost" size="sm" onClick={onDone}>Done</Button>
+      </div>
+    </div>
   );
 }
 

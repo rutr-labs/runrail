@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { ApiError, api, del, post, put } from './api';
+import { Can, useCan } from './auth';
 import { rrws } from './ws';
 import { useNow, useVisibleInterval } from './hooks';
 import { useDataPoll } from './live';
@@ -177,6 +178,8 @@ function useServiceActions(onDone: () => void) {
 function PrimaryAction({ s, act, busy, size = 'sm' }: {
   s: Service; act: ReturnType<typeof useServiceActions>['act']; busy: string | null; size?: 'sm' | 'md';
 }) {
+  const can = useCan();
+  if (!can('run')) return null;
   return s.should_run || isLive(s)
     ? <Button variant="ghost" size={size} disabled={!!busy || s.state === 'stopping'}
               onClick={() => act(s, 'stop')}><Square size={12} /> Stop</Button>
@@ -218,6 +221,7 @@ function WeekLane({ s, now }: { s: Service; now: number }) {
 }
 
 export function ServicesPage() {
+  const can = useCan();
   const { items, supervised, load } = useServices();
   const [creating, setCreating] = useState(false);
   const live = (items ?? []).some(isLive);
@@ -236,7 +240,7 @@ export function ServicesPage() {
       <PageHeader
         title="Services"
         subtitle="Long-running processes RunRail keeps up — model servers, folder syncs — on startup, on a schedule, or on demand."
-        action={<Button onClick={() => setCreating(true)}><Server size={14} /> New service</Button>}
+        action={can('full') && <Button onClick={() => setCreating(true)}><Server size={14} /> New service</Button>}
       />
       {!supervised && (items ?? []).length > 0 && (
         <div className="callout callout--warning services-supervisor-note">
@@ -249,7 +253,7 @@ export function ServicesPage() {
           icon={<Server size={24} />}
           title="No services yet"
           text="A service is a command RunRail keeps running: a model server like llama.cpp, a script that syncs folders. Start it with RunRail, within weekly windows, or by hand — and two services can take turns on one GPU."
-          action={<Button onClick={() => setCreating(true)}>Add a service</Button>}
+          action={can('full') && <Button onClick={() => setCreating(true)}>Add a service</Button>}
         />
       )}
       {items && items.length > 0 && (
@@ -290,12 +294,12 @@ export function ServicesPage() {
                 <WeekLane s={s} now={now} />
                 <div className="service-card-actions">
                   <PrimaryAction s={s} act={act} busy={busy} />
-                  {isLive(s) && (
+                  {isLive(s) && can('run') && (
                     <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => act(s, 'restart')}>
                       <RotateCcw size={12} /> Restart
                     </Button>
                   )}
-                  {line.resumable && (
+                  {line.resumable && can('run') && (
                     <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => act(s, 'resume')}
                             title="Drop your Start/Stop and follow the service's own mode again">
                       <Undo2 size={12} /> {resumeLabel(s)}
@@ -316,6 +320,7 @@ export function ServicesPage() {
 /* ─── Detail ────────────────────────────────────────────── */
 
 export function ServiceDetail() {
+  const can = useCan();
   const { id } = useParams();
   const navTo = useNavigate();
   const { toast } = useToast();
@@ -378,13 +383,15 @@ export function ServiceDetail() {
         {s.description && <p className="hero-desc">{s.description}</p>}
         <div className="detail-actions">
           <PrimaryAction s={s} act={act} busy={busy} size="md" />
-          {isLive(s) && <Button variant="ghost" disabled={!!busy} onClick={() => act(s, 'restart')}><RotateCcw size={13} /> Restart</Button>}
-          {line.resumable && <Button variant="ghost" disabled={!!busy} onClick={() => act(s, 'resume')}><Undo2 size={13} /> {resumeLabel(s)}</Button>}
-          <span className="detail-actions-rule" aria-hidden="true" />
-          <Button variant="ghost" onClick={() => setEditing(true)}><Pencil size={13} /> Edit</Button>
-          {/* The API answers 409 while the process is alive: a delete never kills anything. */}
-          <Button variant="danger" onClick={remove} disabled={isLive(s)}
-                  title={isLive(s) ? 'Stop the service before deleting it' : 'Delete service'}><Trash2 size={13} /></Button>
+          {isLive(s) && can('run') && <Button variant="ghost" disabled={!!busy} onClick={() => act(s, 'restart')}><RotateCcw size={13} /> Restart</Button>}
+          {line.resumable && can('run') && <Button variant="ghost" disabled={!!busy} onClick={() => act(s, 'resume')}><Undo2 size={13} /> {resumeLabel(s)}</Button>}
+          <Can scope="full">
+            <span className="detail-actions-rule" aria-hidden="true" />
+            <Button variant="ghost" onClick={() => setEditing(true)}><Pencil size={13} /> Edit</Button>
+            {/* The API answers 409 while the process is alive: a delete never kills anything. */}
+            <Button variant="danger" onClick={remove} disabled={isLive(s)}
+                    title={isLive(s) ? 'Stop the service before deleting it' : 'Delete service'}><Trash2 size={13} /></Button>
+          </Can>
         </div>
       </header>
 
@@ -763,6 +770,7 @@ const DASH_ROWS = 6;
 
 /** Dashboard panel. Hidden until there is a service to show. */
 export function ServicesPanel({ items, onChanged }: { items: Service[] | null; onChanged: () => void }) {
+  const can = useCan();
   const live = (items ?? []).some(isLive);
   const now = useNow(live);
   const { act, busy } = useServiceActions(onChanged);
@@ -793,12 +801,12 @@ export function ServicesPanel({ items, onChanged }: { items: Service[] | null; o
                 <small title={describe(s, now).text}>{describe(s, now).text || MODE_LABEL[s.start_mode]}</small>
                 {s.start_mode === 'schedule' && <TodayBar windows={s.windows} zone={zoneOf(s)} />}
               </Link>
-              <button type="button" className="svc-row-action" disabled={!!busy || s.state === 'stopping'}
+              {can('run') && <button type="button" className="svc-row-action" disabled={!!busy || s.state === 'stopping'}
                       onClick={() => act(s, running ? 'stop' : 'start')}
                       title={running ? `Stop ${s.name}` : `Start ${s.name}`}
                       aria-label={running ? `Stop ${s.name}` : `Start ${s.name}`}>
                 {running ? <Square size={12} /> : <Play size={12} />}
-              </button>
+              </button>}
             </div>
           );
         })}

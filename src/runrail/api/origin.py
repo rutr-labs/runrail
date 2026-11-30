@@ -1,7 +1,8 @@
 """Refuse requests that a page on another website is making.
 
-RunRail has no accounts, by design, so the browser is the perimeter. Two
-checks hold it, on every HTTP request and every WebSocket handshake:
+Sign-in (runrail.api.access) says who is calling. This is the check before
+it: a signed-in browser must not be made to act by another site's page. Two
+checks hold that, on every HTTP request and every WebSocket handshake:
 
 The Host header must be a name RunRail answers to. DNS rebinding points a
 domain the attacker controls at 127.0.0.1: their page then talks to this

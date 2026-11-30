@@ -3,6 +3,7 @@ import signal
 import sys
 import threading
 import time
+import webbrowser
 from datetime import date, datetime
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import typer
 import uvicorn
 from sqlalchemy import select
 
+from runrail import access
 from runrail.api.crud import create_backfill, create_run
 from runrail.config import get_settings
 from runrail.db import SessionLocal, init_db
@@ -191,24 +193,147 @@ def _offer_first_run_import() -> None:
         raise typer.Exit(1) from exc
 
 
-def _warn_if_exposed(host: str) -> None:
-    """RunRail has no accounts: whoever can reach it can run commands. Say so
-    when it is about to listen beyond this machine."""
-    if host in ("127.0.0.1", "localhost", "::1"):
+def _check_home_writable() -> None:
+    """Say plainly when the data folder belongs to someone else. The usual
+    cause is a container volume made before RunRail stopped running as root."""
+    home = get_settings().home
+    try:
+        home.mkdir(parents=True, exist_ok=True)
+        probe = home / ".write-check"
+        probe.write_bytes(b"")
+        probe.unlink()
+    except OSError:
+        typer.secho(
+            f"RunRail cannot write to its data folder, {home}. If this is a container volume from "
+            "before 0.10, hand it to RunRail's user once:\n"
+            "  docker compose run --rm --user root runrail chown -R runrail:runrail /data",
+            fg=typer.colors.RED, err=True)
+        raise typer.Exit(1) from None
+
+
+def _listen(host: str | None, port: int | None, certfile: Path | None, keyfile: Path | None):
+    """Settle where this process listens, and refuse a setup that would leave
+    RunRail open. Flags are written back to the environment so the API, which
+    reads settings on its own, sees the same answer."""
+    for name, value in (("HOST", host), ("PORT", port), ("SSL_CERTFILE", certfile), ("SSL_KEYFILE", keyfile)):
+        if value is not None:
+            os.environ[f"RUNRAIL_{name}"] = str(value)
+    get_settings.cache_clear()
+    settings = get_settings()
+    try:
+        access.check_startup(settings.host, settings)
+        if settings.sign_in:
+            access.sign_in_token(settings, create=True)
+    except access.AccessError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(1) from None
+    return settings
+
+
+def _local_url(settings) -> str:
+    """The address to open from this machine."""
+    if settings.public_url:
+        return settings.public_url.rstrip("/")
+    host = settings.host if access.is_loopback(settings.host) else "localhost"
+    if ":" in host:
+        host = f"[{host.strip('[]')}]"
+    return f"{'https' if settings.ssl_certfile else 'http'}://{host}:{settings.port}"
+
+
+#: Where the address RunRail last started on is kept, so `runrail token` can
+#: print a link with the right port when that came from a flag.
+ADDRESS_FILE = "server.url"
+
+
+def _remember_address(settings, url: str) -> None:
+    try:
+        (settings.home / ADDRESS_FILE).write_text(url + "\n", encoding="utf-8")
+    except OSError:
+        pass  # only a convenience: the link then shows the configured port
+
+
+def _last_address(settings) -> str:
+    if not settings.public_url:
+        try:
+            saved = (settings.home / ADDRESS_FILE).read_text(encoding="utf-8").strip()
+        except OSError:
+            saved = ""
+        if saved.startswith(("http://", "https://")):
+            return saved
+    return _local_url(settings)
+
+
+def _announce(settings, *, open_browser: bool) -> None:
+    """Say where RunRail is and how to get in. The sign-in link is shown only
+    to a person at a terminal: output that is piped somewhere (a log file, a
+    container's log) is told to ask for it with `runrail token` instead."""
+    url = _local_url(settings)
+    _remember_address(settings, url)
+    typer.echo(f"RunRail is ready at {url}")
+    if not access.is_loopback(settings.host) and not access.serves_https(settings):
+        typer.secho(
+            f"Warning: RunRail is listening on {settings.host} over plain HTTP, so the sign-in token "
+            "can be read by others on the network. Pass --ssl-certfile and --ssl-keyfile, or put an "
+            "HTTPS proxy in front and set RUNRAIL_PUBLIC_URL to its https:// address.",
+            fg=typer.colors.YELLOW, err=True)
+    if not settings.sign_in:
+        typer.secho("Sign-in is turned off (RUNRAIL_SIGN_IN=false): anything on this machine can use RunRail.",
+                    fg=typer.colors.YELLOW, err=True)
         return
-    typer.secho(
-        f"Warning: RunRail is listening on {host}, so anyone who can reach this machine on that "
-        "address can run commands with your permissions. RunRail has no sign-in; to reach it from "
-        "elsewhere, keep it on 127.0.0.1 and put a reverse proxy that handles sign-in in front.",
-        fg=typer.colors.YELLOW, err=True)
+    if not sys.stdout.isatty():
+        typer.echo("Run 'runrail token' for the sign-in link.")
+        return
+    link = access.sign_in_url(url, access.sign_in_token(settings))
+    typer.echo(f"Sign in with this link (it works until you run 'runrail token --reset'):\n  {link}")
+    if open_browser and access.is_loopback(settings.host):
+        timer = threading.Timer(1.5, lambda: webbrowser.open(link))
+        timer.daemon = True
+        timer.start()
+
+
+def _serve_api(settings) -> None:
+    uvicorn.run("runrail.api.app:app", host=settings.host, port=settings.port,
+                ssl_certfile=str(settings.ssl_certfile) if settings.ssl_certfile else None,
+                ssl_keyfile=str(settings.ssl_keyfile) if settings.ssl_keyfile else None)
+
+
+_CERT = typer.Option(None, "--ssl-certfile", help="Certificate (PEM) to serve HTTPS with")
+_KEY = typer.Option(None, "--ssl-keyfile", help="The certificate's private key (PEM)")
+_NO_BROWSER = typer.Option(False, "--no-browser", help="Do not open the sign-in link in a browser")
 
 
 @app.command()
-def api(host: str | None = None, port: int | None = None) -> None:
+def api(host: str | None = None, port: int | None = None,
+        ssl_certfile: Path | None = _CERT, ssl_keyfile: Path | None = _KEY,
+        no_browser: bool = _NO_BROWSER) -> None:
     """Start the API and bundled web UI only."""
+    _check_home_writable()
+    init_db(); settings = _listen(host, port, ssl_certfile, ssl_keyfile)
+    _announce(settings, open_browser=not no_browser)
+    _serve_api(settings)
+
+
+@app.command()
+def token(reset: bool = typer.Option(False, "--reset", help="Make a new token; signs out every browser "
+                                                              "that used the old link"),
+          plain: bool = typer.Option(False, "--plain", help="Print the token alone, for a script")) -> None:
+    """Print the link that signs a browser in to this RunRail."""
     init_db(); settings = get_settings()
-    _warn_if_exposed(host or settings.host)
-    uvicorn.run("runrail.api.app:app", host=host or settings.host, port=port or settings.port)
+    try:
+        if reset:
+            with SessionLocal() as db:
+                value = access.reset_sign_in_token(db, settings)
+        else:
+            value = access.sign_in_token(settings, create=True)
+    except access.AccessError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(1) from None
+    if plain:
+        typer.echo(value)
+        return
+    if reset:
+        typer.echo("New token made. Browsers that used the old link are signed out.")
+    typer.echo(access.sign_in_url(_last_address(settings), value))
 
 
 @app.command()
@@ -290,18 +415,20 @@ def _drain_worker(worker_service: WorkerService, thread: threading.Thread) -> No
 
 
 @app.command()
-def serve(host: str | None = None, port: int | None = None) -> None:
+def serve(host: str | None = None, port: int | None = None,
+          ssl_certfile: Path | None = _CERT, ssl_keyfile: Path | None = _KEY,
+          no_browser: bool = _NO_BROWSER) -> None:
     """Start API, UI, scheduler, and local worker together."""
+    _check_home_writable()
     _offer_first_run_import()
-    init_db(); settings = get_settings()
-    _warn_if_exposed(host or settings.host)
+    init_db(); settings = _listen(host, port, ssl_certfile, ssl_keyfile)
     worker_service = WorkerService(); scheduler_service = SchedulerService()
     thread = threading.Thread(target=worker_service.run, kwargs={"install_signals": False},
                               name="runrail-worker", daemon=True)
     thread.start(); scheduler_service.start()
-    typer.echo(f"RunRail is ready at http://{host or settings.host}:{port or settings.port}")
+    _announce(settings, open_browser=not no_browser)
     try:
-        uvicorn.run("runrail.api.app:app", host=host or settings.host, port=port or settings.port)
+        _serve_api(settings)
     except KeyboardInterrupt:
         pass  # uvicorn re-raises the captured SIGINT after its own shutdown
     finally:

@@ -11,6 +11,7 @@ import { rrws } from '../ws';
 import { formatDuration } from '../format';
 import { Button, TaskTypeBadge } from './ui';
 import { useToast } from './toast';
+import { useCan } from '../auth';
 
 /* ─── Approval gates ───────────────────────────────────────
    A run parked on `waiting_approval` is stopped waiting for a person, so the
@@ -291,6 +292,7 @@ function GateDecision({ gate, run, tasks, prompt, now, onSettled, onDecided }: {
   onSettled: (entry: SettledGate) => void;
   onDecided?: () => void;
 }) {
+  const can = useCan();
   const { toast } = useToast();
   const [note, setNote] = useState('');
   const [noteOpen, setNoteOpen] = useState(false);
@@ -421,6 +423,7 @@ function GateDecision({ gate, run, tasks, prompt, now, onSettled, onDecided }: {
         </div>
       </div>
 
+      {can('run') ? (<>
       {noteOpen ? (
         <label className="approval-gate-note">
           <span><MessageSquare size={11} /> Note <em>optional — stored with the decision</em></span>
@@ -476,6 +479,9 @@ function GateDecision({ gate, run, tasks, prompt, now, onSettled, onDecided }: {
             Approve runs the command above. Reject asks once more, then cancels the run.
           </span>
         </div>
+      )}
+      </>) : (
+        <p className="approval-gate-actions-hint">Approving or rejecting needs run access. This token can only look.</p>
       )}
     </article>
   );

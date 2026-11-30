@@ -1,6 +1,7 @@
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -160,6 +161,23 @@ def update_workflow(object_id: int, data: WorkflowIn, db: Session = Depends(get_
     except ParameterError as exc:
         db.rollback()
         raise HTTPException(422, str(exc)) from None
+    saved = save(db, workflow)
+    ws_manager.notify({"type": "workflow_updated", "id": saved.id})
+    return saved
+
+
+class ScheduleSwitch(BaseModel):
+    enabled: bool
+
+
+@router.post("/workflows/{object_id}/schedule", response_model=WorkflowOut)
+def switch_schedule(object_id: int, data: ScheduleSwitch, db: Session = Depends(get_db)):
+    """Pause or resume a workflow without editing it: what someone operating
+    RunRail may do, where saving the workflow needs full access."""
+    workflow = get_or_404(db, Workflow, object_id)
+    if data.enabled and not workflow.enabled:
+        mark_enabled(workflow)
+    workflow.enabled = data.enabled
     saved = save(db, workflow)
     ws_manager.notify({"type": "workflow_updated", "id": saved.id})
     return saved

@@ -9,6 +9,7 @@ import { api, post } from '../api';
 import { formatDuration } from '../format';
 import { Button, CancelButton, Modal, LoadingBar } from './ui';
 import { useToast } from './toast';
+import { useCan } from '../auth';
 
 /* ─── Resume ───────────────────────────────────────────────
    Resuming re-executes a failed run in place: same run id, same `ds`, same
@@ -327,7 +328,8 @@ export interface ResumeButtonProps {
 
 export function ResumeButton({ run, onResumed, size = 'md', variant = 'primary', className }: ResumeButtonProps) {
   const [open, setOpen] = useState(false);
-  if (run.status !== 'failed' && run.status !== 'cancelled') return null;
+  const can = useCan();
+  if (!can('run') || (run.status !== 'failed' && run.status !== 'cancelled')) return null;
   return (
     <>
       <Button

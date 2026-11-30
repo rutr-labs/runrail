@@ -102,14 +102,6 @@ def test_runrail_keeps_its_folders_and_database_to_its_own_user(client):
         assert stat.S_IMODE(os.stat(database).st_mode) == 0o600
 
 
-def test_listening_beyond_this_machine_is_said_out_loud(capsys):
-    from runrail.cli import _warn_if_exposed
-    _warn_if_exposed("127.0.0.1")
-    assert capsys.readouterr().err == ""
-    _warn_if_exposed("0.0.0.0")
-    assert "anyone who can reach this machine" in capsys.readouterr().err
-
-
 def test_a_webhook_saved_before_the_http_rule_still_lists(client):
     """0.8.2 stored any text as a workflow's webhook. Reading such a row must
     not fail (it took the workflows list down in 0.9.0); sending to it is

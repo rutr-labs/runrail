@@ -54,6 +54,16 @@ class Settings(BaseSettings):
     # folder: a Fernet key (`runrail secrets-key` prints the current one).
     # Unset, RunRail keeps one in <home>/secrets.key. Never passed to tasks.
     secrets_key: str | None = None
+    # Sign-in. On unless set to false, which RunRail accepts only while it
+    # listens on this machine alone (runrail.access).
+    sign_in: bool = True
+    # The owner's sign-in token, when it should not sit in the home folder:
+    # at least 32 characters. Unset, RunRail keeps one in <home>/sign-in.token.
+    # Never passed to tasks.
+    token: str | None = None
+    # A certificate and its key (PEM files) to serve HTTPS directly.
+    ssl_certfile: Path | None = None
+    ssl_keyfile: Path | None = None
     # What tasks record of their code for run comparisons: auto, files or off.
     # Pins the Settings page choice when set.
     code_tracking: str | None = None

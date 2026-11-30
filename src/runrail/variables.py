@@ -38,6 +38,8 @@ log = logging.getLogger("runrail.variables")
 
 KEY_FILE = "secrets.key"
 KEY_ENV = "RUNRAIL_SECRETS_KEY"
+#: RunRail's own credentials, which no task or service is started with.
+WITHHELD_ENV = frozenset({KEY_ENV, "RUNRAIL_TOKEN"})
 _DPAPI_PREFIX = b"dpapi:"
 
 NAME_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -354,10 +356,10 @@ def masker() -> Masker:
 
 def child_environment(base: dict[str, str] | None = None) -> dict[str, str]:
     """The environment a task or service starts from: RunRail's own, minus the
-    secrets key, plus the variables and secrets."""
+    secrets key and the sign-in token, plus the variables and secrets."""
     env = dict(os.environ if base is None else base)
     for name in list(env):
-        if name.upper() == KEY_ENV:
+        if name.upper() in WITHHELD_ENV:
             del env[name]
     env.update(current().env)
     return env

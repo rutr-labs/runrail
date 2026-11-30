@@ -619,3 +619,40 @@ class SupervisorLease(Base):
     name: Mapped[str] = mapped_column(String(32), primary_key=True)
     owner: Mapped[str] = mapped_column(String(128))
     heartbeat_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AccessToken(Base):
+    """A named token for something other than the owner's browser: a script,
+    a wallboard, a teammate who only needs to look. See runrail.access.
+
+    Only a SHA-256 of the token is kept. It is 32 random bytes, so there is
+    nothing to gain from a slow hash, and nothing here that can be turned back
+    into the token: a lost one is replaced, not recovered."""
+
+    __tablename__ = "access_tokens"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), unique=True)
+    #: read, run or full; see runrail.access.SCOPES.
+    scope: Mapped[str] = mapped_column(String(8))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    #: The last four characters, so a token in a script can be matched to its row.
+    hint: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class BrowserSession(Base):
+    """A browser that has signed in. The cookie holds a random value and this
+    row its SHA-256, so the cookie is never the token itself and a copy of the
+    database signs nobody in."""
+
+    __tablename__ = "browser_sessions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    session_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    #: The named token it signed in with; null is the owner's sign-in link.
+    token_id: Mapped[int | None] = mapped_column(
+        ForeignKey("access_tokens.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

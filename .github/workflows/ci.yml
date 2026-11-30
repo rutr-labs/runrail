@@ -219,14 +219,18 @@ jobs:
           "$OLD/bin/runrail" serve --port 8798 > "$OLD/serve.log" 2>&1 &
           server=$!
           for _ in $(seq 60); do curl -fs http://127.0.0.1:8798/api/health > /dev/null && break; sleep 1; done
+          # Releases from 0.10 ask for sign-in; older ones have no such command.
+          token=$("$OLD/bin/runrail" token --plain 2>/dev/null || true)
           curl -fsS -X POST http://127.0.0.1:8798/api/variables -H 'Content-Type: application/json' \
+            ${token:+-H "Authorization: Bearer $token"} \
             -d '{"name": "UPGRADE_TOKEN", "value": "kept-across-the-upgrade", "secret": true}'
           kill "$server"; wait "$server" || true
       - name: Open it with this checkout
         run: |
           pip install .
           runrail serve --port 8799 > /tmp/runrail-serve.log 2>&1 &
-          python -I scripts/check_upgrade.py http://127.0.0.1:8799
+          for _ in $(seq 120); do curl -fs http://127.0.0.1:8799/api/health > /dev/null && break; sleep 1; done
+          RUNRAIL_CHECK_TOKEN=$(runrail token --plain) python -I scripts/check_upgrade.py http://127.0.0.1:8799
           runrail export > /dev/null
           runrail status
       - name: Server logs

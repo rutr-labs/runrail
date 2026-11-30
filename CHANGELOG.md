@@ -6,6 +6,57 @@ Until 1.0, a version reads as follows. The last number (0.8.**2**) moves for any
 
 ## [Unreleased]
 
+RunRail now asks you to sign in. **After upgrading, open the link that
+`runrail serve` prints** (or run `runrail token` for it); the browser stays
+signed in after that. Scripts that call the API need a token from Settings →
+Access. The CLI is unchanged. One migration adds two tables.
+
+### Added
+- **Sign-in, with no passwords.** `runrail serve` prints a link that signs
+  your browser in and opens it for you; `runrail token` prints it again and
+  `runrail token --reset` replaces it, signing every browser out. The token
+  is traded for a cookie and taken out of the address bar. A browser stays
+  signed in for 30 days after its last visit.
+- **Named tokens with scopes**, in Settings → Access: `read` (look), `run`
+  (also start, retry, cancel, approve, pause and restart) and `full`
+  (everything). Each has a name, an optional expiry and a last-used time, is
+  shown once when made, and can be revoked. Scripts send one as
+  `Authorization: Bearer <token>`. RunRail stores only a digest of each.
+- **The interface follows the token.** A button that would be refused is
+  not drawn: a `read` token sees no Run, Edit, New or Delete anywhere, and a
+  `run` token sees the controls that start and stop things but not the
+  editors. The dock says "Read only" or "Run access", so it is clear why.
+- **Pause schedule / Resume schedule** on a workflow's page, for `run`
+  access and above, without opening the editor.
+- **HTTPS without a proxy.** `runrail serve` and `runrail api` take
+  `--ssl-certfile` and `--ssl-keyfile` (or `RUNRAIL_SSL_CERTFILE` and
+  `RUNRAIL_SSL_KEYFILE`).
+- **Pause or resume a workflow without editing it:**
+  `POST /api/workflows/{id}/schedule` with `{"enabled": false}`, which a
+  `run` token may call.
+
+### Changed
+- **The API answers 401 without sign-in.** Everything except the health
+  check needs a signed-in browser or a token, including report pages opened
+  from a link and the generated API documentation. Sign-in can be turned off
+  with `RUNRAIL_SIGN_IN=false`, but only while RunRail listens on this
+  machine: it will not start on a network address that way.
+- **Below full access, webhook addresses and environment values are not
+  shown.** A `read` or `run` token sees a webhook as its host only and
+  environment variable names without their values.
+- **The container runs as an ordinary user**, not root, with a health check.
+  A data volume made by an earlier image belongs to root; hand it over once
+  with
+  `docker compose run --rm --user root runrail chown -R runrail:runrail /data`.
+  RunRail says so if it finds it cannot write there. Get the sign-in link
+  with `docker compose exec runrail runrail token`.
+- **Listening on a network over plain HTTP is warned about**, at start and
+  in Settings → Access, in place of the old "RunRail has no sign-in" warning.
+
+### Security
+- Tasks and services are no longer started with `RUNRAIL_TOKEN` in their
+  environment, as was already true of `RUNRAIL_SECRETS_KEY`.
+
 ### Fixed
 - **`runrail api` is a command again.** In 0.9.0 and 0.9.1 it was missing, so
   running the API apart from `runrail worker` and `runrail scheduler` failed

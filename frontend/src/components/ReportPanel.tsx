@@ -10,6 +10,7 @@ import { formatBytes, formatDate, timeAgo } from '../format';
 import { Button, CometCanvas, EmptyState, LoadingBar, StatusBadge } from './ui';
 import { attemptLabel, groupAttempts } from '../attempts';
 import { useToast } from './toast';
+import { useCan } from '../auth';
 
 /* ─── Backend shapes ──────────────────────────────────────
    Mirrors reports.run_outputs() / reports.latest_report_meta(); ShareRunModal
@@ -403,6 +404,7 @@ function ReportShell({
   const [nonce, setNonce] = useState(0);
   const [busy, setBusy] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const can = useCan();
   const { toast } = useToast();
   const url = src ? withNonce(src, nonce) : null;
   const state = useReportProbe(problem ? null : url, nonce);
@@ -465,7 +467,7 @@ function ReportShell({
               <Download size={13} /> .ipynb
             </a>
           )}
-          {canRerender && notebookArtifactId != null && (
+          {canRerender && can('run') && notebookArtifactId != null && (
             <Button variant="ghost" size="sm" onClick={() => void rerender()} disabled={busy}
                     title="Discard the cached render and build it again">
               <RefreshCw size={13} className={busy ? 'icon-spin' : undefined} /> Re-render

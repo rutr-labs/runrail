@@ -23,9 +23,14 @@ export function errorMessage(body: string, status: number): string {
   return String(detail ?? '') || `Request failed: ${status}`;
 }
 
+/** Sent on the window when the server says this browser is not signed in (its
+ *  session ended, or the owner made a new link). The sign-in page listens. */
+export const SIGNED_OUT = 'runrail:signed-out';
+
 export async function api<T>(path:string, options?:RequestInit):Promise<T>{
   const response=await fetch(`/api${path}`,{headers:{'Content-Type':'application/json'},...options})
   if(!response.ok){
+    if(response.status===401&&!path.startsWith('/auth/')) window.dispatchEvent(new Event(SIGNED_OUT))
     throw new ApiError(errorMessage(await response.text(), response.status), response.status)
   }
   return response.status===204?undefined as T:response.json()

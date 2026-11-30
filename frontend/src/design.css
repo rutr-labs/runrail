@@ -1624,3 +1624,54 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
   .lane-stage, .bar.is-live { transition: none; }
   :root { transition: none; }
 }
+
+/* ─── Sign-in ──────────────────────────────────────────────
+   One card on the page's own ground, before any of the app is mounted. */
+.signin {
+  min-height: 100vh; display: grid; place-items: center; padding: 24px;
+  background: var(--bg-base); color: var(--text-1);
+}
+.signin-card {
+  width: min(420px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 30px;
+  border-radius: var(--r-xl); background: var(--bg-raised); border: 1px solid var(--border);
+  box-shadow: var(--float-shadow);
+}
+.signin-brand { display: flex; align-items: center; gap: 9px; font-family: var(--font-display); font-size: 16px; }
+.signin-card h1 { margin: 6px 0 0; font-family: var(--font-display); font-size: 28px; line-height: 1.1; letter-spacing: -0.02em; }
+.signin-lead { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--text-2); }
+.signin-card input { font-family: var(--font-mono); font-size: 13px; }
+.signin-card .btn { height: 40px; justify-content: center; }
+.signin-card .settings-error { flex: none; }
+.signin-hint { margin: 2px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-3); }
+.signin-hint code {
+  font-family: var(--font-mono); font-size: 11.5px; padding: 1px 5px; border-radius: 5px;
+  background: var(--bg-code); color: var(--text-2);
+}
+
+/* ─── Settings: Access ─────────────────────────────────────── */
+.access-you { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 2px 14px; font-size: 13px; color: var(--text-2); }
+.access-you b { color: var(--text-1); }
+.access-add { grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.8fr) minmax(0, 1fr) auto; }
+.access-scope-note { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--text-3); }
+@media (max-width: 900px) { .access-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 520px) { .access-add { grid-template-columns: minmax(0, 1fr); } }
+.access-name { font-size: 13px; font-weight: 600; color: var(--text-1); overflow-wrap: anywhere; }
+.access-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-3); min-width: 0; }
+.access-facts code { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-2); background: none; padding: 0; }
+.access-fresh { margin-top: 12px; border-color: var(--success-border); background: var(--success-soft); }
+.access-fresh p { margin: 0 0 10px; font-size: 13px; }
+.access-fresh-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.access-fresh-row code {
+  flex: 1 1 260px; min-width: 0; padding: 8px 10px; border-radius: var(--r-sm); overflow-wrap: anywhere;
+  font-family: var(--font-mono); font-size: 12.5px; background: var(--bg-code); color: var(--text-1);
+  user-select: all;
+}
+
+/* Says in the dock that this browser can look but not change. */
+.dock-access {
+  display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; text-decoration: none;
+  color: var(--text-2); background: var(--bg-card-r); border: 1px solid var(--border);
+}
+.dock-access:hover { color: var(--text-1); border-color: var(--border-strong); }
+.settings-readonly { margin: 0 2px 4px; font-size: 13px; line-height: 1.55; color: var(--text-2); }
