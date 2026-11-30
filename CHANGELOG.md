@@ -14,7 +14,7 @@ column.
 
 Secrets and variables can now be limited to the places that need them. Nothing
 to do on upgrade: everything you have saved stays available to every task and
-service, as before. A second migration adds columns to three tables.
+service, as before. A third migration adds columns to three tables.
 
 ### Added
 - **Choose where a secret or variable is available:** everything, or chosen
@@ -72,7 +72,9 @@ service, as before. A second migration adds columns to three tables.
   that changed as they were and as they are. A workflow's page has a History
   panel with the same entries for it and its tasks. Values of variables and
   secrets, environment values and tokens are never written to it, and a
-  webhook is kept as its host. Entries cannot be edited, are read with
+  webhook is kept as its host. Where a variable or secret is available, and
+  the project it belongs to, are recorded by name, and a value that is a
+  reference to a secret is shown as the reference. Entries cannot be edited, are read with
   `full` access (`GET /api/change-log`,
   `GET /api/workflows/{id}/history`), and are kept for a year; Settings or
   `RUNRAIL_CHANGE_LOG_DAYS` changes that.

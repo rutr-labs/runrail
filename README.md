@@ -256,7 +256,7 @@ RunRail keeps a record of who changed what: Settings → Change log, and a Histo
 
 It covers workflows, tasks, services, environments and projects; variables and secrets; settings; tokens made and revoked; approvals and rejections with their note; pausing and resuming; a YAML file applied or a backup restored; and sign-in attempts that failed. Changes made with the `runrail` command are recorded under the OS account that ran it. Each run started by hand also says who started it.
 
-Values are kept out of it. A variable or secret is recorded by name, with a note that its value changed; environment values are blanked; a webhook is kept as its host; tokens are never written. Reading the change log takes `full` access, and nothing in RunRail edits or deletes an entry. Entries are kept for a year unless Settings → Change log says otherwise.
+Values are kept out of it. A variable or secret is recorded by name, with a note that its value changed; environment values are blanked; a webhook is kept as its host; tokens are never written. Where a variable or secret is available is recorded by name, and a value or address written as `{{ secrets.NAME }}` is shown as that reference, since it names the secret and holds none of it. Reading the change log takes `full` access, and nothing in RunRail edits or deletes an entry. Entries are kept for a year unless Settings → Change log says otherwise.
 
 ```bash
 curl "http://127.0.0.1:8080/api/change-log?kind=workflow&who=Deploy%20script" \
