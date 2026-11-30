@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
-from runrail import chaining, notify, runtime_settings
+from runrail import chaining, changelog, notify, runtime_settings
 from runrail.api.crud import (
     apply_update,
     check_schedulable,
@@ -103,6 +103,7 @@ def create_workflow(data: WorkflowIn, db: Session = Depends(get_db)):
     _set_after_or_422(db, workflow, data.after)
     _schedulable_or_422(workflow)
     saved = save(db, workflow)
+    changelog.created(db, saved)
     ws_manager.notify({"type": "workflow_updated", "id": saved.id})
     return saved
 
@@ -140,6 +141,7 @@ def get_workflow(object_id: int, db: Session = Depends(get_db)):
 def update_workflow(object_id: int, data: WorkflowIn, db: Session = Depends(get_db)):
     ensure_environment_ready(db, data.default_environment_id)
     workflow = get_or_404(db, Workflow, object_id)
+    before = changelog.snapshot(workflow)
     was_enabled, was_watched = workflow.enabled, workflow.missed_run_grace_minutes
     changes = data.model_dump(exclude_unset=True)
     after = changes.pop("after", None)
@@ -162,6 +164,7 @@ def update_workflow(object_id: int, data: WorkflowIn, db: Session = Depends(get_
         db.rollback()
         raise HTTPException(422, str(exc)) from None
     saved = save(db, workflow)
+    changelog.updated(db, before, saved)
     ws_manager.notify({"type": "workflow_updated", "id": saved.id})
     return saved
 
@@ -175,10 +178,12 @@ def switch_schedule(object_id: int, data: ScheduleSwitch, db: Session = Depends(
     """Pause or resume a workflow without editing it: what someone operating
     RunRail may do, where saving the workflow needs full access."""
     workflow = get_or_404(db, Workflow, object_id)
+    before = changelog.snapshot(workflow)
     if data.enabled and not workflow.enabled:
         mark_enabled(workflow)
     workflow.enabled = data.enabled
     saved = save(db, workflow)
+    changelog.updated(db, before, saved, "resumed" if data.enabled else "paused")
     ws_manager.notify({"type": "workflow_updated", "id": saved.id})
     return saved
 
@@ -209,11 +214,13 @@ def test_notification(object_id: int, db: Session = Depends(get_db)):
 @router.delete("/workflows/{object_id}", status_code=204)
 def delete_workflow(object_id: int, db: Session = Depends(get_db)):
     workflow = get_or_404(db, Workflow, object_id)
+    before = changelog.snapshot(workflow)
     # Workflows that ran after this one simply stop starting on their own.
     # The foreign key cascades this too; said here so it never rests on a
     # SQLite connection having foreign keys switched on.
     db.execute(delete(WorkflowUpstream).where(WorkflowUpstream.upstream_id == object_id))
     db.delete(workflow); db.commit()
+    changelog.deleted(db, before)
     ws_manager.notify({"type": "workflow_updated", "id": object_id})
     return Response(status_code=204)
 
@@ -262,6 +269,7 @@ def create_task(workflow_id: int, data: TaskIn, db: Session = Depends(get_db)):
     ensure_environment_ready(db, data.environment_id)
     _validate_dependencies(db, workflow_id, data.name, data.depends_on_json)
     saved = save(db, Task(workflow_id=workflow_id, **data.model_dump()))
+    changelog.created(db, saved)
     ws_manager.notify({"type": "workflow_updated", "id": workflow_id})
     return saved
 
@@ -275,6 +283,7 @@ def get_task(object_id: int, db: Session = Depends(get_db)):
 def update_task(object_id: int, data: TaskIn, db: Session = Depends(get_db)):
     task = get_or_404(db, Task, object_id)
     ensure_environment_ready(db, data.environment_id)
+    before = changelog.snapshot(task)
     old_name = task.name
     if task.workflow_id is not None:
         _validate_dependencies(
@@ -288,6 +297,7 @@ def update_task(object_id: int, data: TaskIn, db: Session = Depends(get_db)):
                         data.name if dep == old_name else dep for dep in sibling.depends_on_json
                     ]
     saved = save(db, apply_update(task, data.model_dump(exclude_unset=True)))
+    changelog.updated(db, before, saved)
     if saved.workflow_id is not None:
         ws_manager.notify({"type": "workflow_updated", "id": saved.workflow_id})
     return saved
@@ -332,7 +342,9 @@ def delete_task(object_id: int, db: Session = Depends(get_db)):
                                                      Task.id != task.id)):
             if task.name in (sibling.depends_on_json or []):
                 sibling.depends_on_json = [d for d in sibling.depends_on_json if d != task.name]
+    before = changelog.snapshot(task)
     db.delete(task); db.commit()
+    changelog.deleted(db, before)
     for run in parked:
         ws_manager.notify({"type": "run_updated", "id": run.id})
     if task.workflow_id is not None:

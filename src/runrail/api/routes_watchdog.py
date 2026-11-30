@@ -5,6 +5,7 @@ from datetime import timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from runrail import changelog
 from runrail.api.crud import get_or_404, save
 from runrail.api.ws import manager as ws_manager
 from runrail.db import get_db
@@ -46,6 +47,9 @@ def snooze_workflow(
     workflow.snooze_until = data.until.astimezone(timezone.utc)
     workflow.snooze_pauses_runs = data.pause_runs
     saved = save(db, workflow)
+    changelog.record(db, "snoozed", "workflow", thing_id=saved.id, name=saved.name,
+                     workflow_id=saved.id,
+                     after={"until": workflow.snooze_until.isoformat(), "pause_runs": data.pause_runs})
     ws_manager.notify({"type": "workflow_updated", "id": saved.id})
     return saved
 
@@ -53,10 +57,14 @@ def snooze_workflow(
 @router.delete("/workflows/{workflow_id}/snooze", response_model=WorkflowOut)
 def unsnooze_workflow(workflow_id: int, db: Session = Depends(get_db)):
     workflow = get_or_404(db, Workflow, workflow_id)
+    was_snoozed = workflow.snooze_until is not None
     # missed_notified_at is left alone: the watchdog owns that transition, and a
     # workflow still silent when the mute lifts should alert, not stay quiet.
     workflow.snooze_until = None
     workflow.snooze_pauses_runs = False
     saved = save(db, workflow)
+    if was_snoozed:
+        changelog.record(db, "snooze ended", "workflow", thing_id=saved.id, name=saved.name,
+                         workflow_id=saved.id)
     ws_manager.notify({"type": "workflow_updated", "id": saved.id})
     return saved

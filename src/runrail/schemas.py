@@ -362,6 +362,8 @@ class WorkflowRunOut(ORMModel):
     resume_count: int = 0
     sla_breached_at: UTCDateTime | None = None
     triggered_by_run_id: int | None = None
+    # Who started it by hand; None for a scheduled or chained run.
+    started_by: str | None = None
 
 
 class ResumeIn(BaseModel):

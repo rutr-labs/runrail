@@ -428,7 +428,7 @@ def restore_configuration(db: Session, source: bytes | Path) -> dict[str, list[s
     which lives in the database file, is restored offline (`runrail restore`)."""
     from runrail.workflow_io import apply_workflows
     _, _, config = _open_backup(source)
-    return apply_workflows(db, config)
+    return apply_workflows(db, config, source="backup configuration", action="backup restored")
 
 
 def restore_point(settings: Settings, label: str) -> Path | None:

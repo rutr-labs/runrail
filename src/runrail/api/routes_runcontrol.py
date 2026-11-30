@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
+from runrail import changelog
 from runrail.api.crud import get_or_404
 from runrail.api.routes_workflows import _ensure_workflow_runnable
 from runrail.api.ws import manager as ws_manager
@@ -152,6 +153,11 @@ def _decide(db: Session, object_id: int, approved: bool,
         db.commit()
         ws_manager.notify({"type": "run_updated", "id": run.id})
     db.refresh(gate)
+    workflow = db.get(Workflow, run.workflow_id)
+    changelog.record(db, "approved" if approved else "rejected", "run", thing_id=run.id,
+                     name=f"{workflow.name if workflow else 'run'} #{run.id} / {gate.task_name}",
+                     workflow_id=run.workflow_id,
+                     after={"note": data.note} if data and data.note else None)
     ws_manager.notify({"type": "task_run_updated", "id": gate.id, "run_id": run.id})
     if not approved:
         notify_approval_rejected(db, gate)

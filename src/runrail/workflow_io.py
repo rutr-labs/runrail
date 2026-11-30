@@ -239,7 +239,19 @@ def _validate_graph(tasks: list[dict[str, Any]]) -> None:
             del remaining[name]
 
 
-def apply_workflows(db: Session, data: dict[str, Any]) -> dict[str, list[str]]:
+def apply_workflows(db: Session, data: dict[str, Any], *, source: str | None = None,
+                    action: str = "file applied") -> dict[str, list[str]]:
+    """Create or update everything the file describes. `source` names the
+    file for the change log, which gets an entry for the file and one for
+    each thing it changed."""
+    from runrail import changelog
+    with changelog.watching(db, action, source) as detail:
+        summary = _apply(db, data)
+        detail.update(summary)
+    return summary
+
+
+def _apply(db: Session, data: dict[str, Any]) -> dict[str, list[str]]:
     entries = data.get("workflows") or []
     services = data.get("services") or []
     projects = data.get("projects") or []
