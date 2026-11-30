@@ -15,8 +15,10 @@ It loads every page of the API that takes no arguments, then the detail pages
 of a few of each kind of thing (workflows, runs, task runs, services,
 projects, environments, artifacts), and fails on any server error. A page may
 answer 404 or 409 where there is nothing to show; a 5xx means the upgrade
-broke reading something an older version saved. Then it starts one quick
-workflow and waits for it to succeed, so tasks still run.
+broke reading something an older version saved. Every variable and secret
+the older version saved has to open and still be available to everything.
+Then it starts one quick workflow and waits for it to succeed, so tasks still
+run, and checks that its tasks received those variables.
 
 Standard library only, so it needs nothing installed beside RunRail.
 """
@@ -112,6 +114,15 @@ def main(base: str) -> int:
     for variable in saved:
         if variable.get("problem"):
             failures.append(f"secret {variable['name']} no longer opens: {variable['problem']}")
+        # ...and reach what they reached before: the previous release gave
+        # every variable and secret to every task and service.
+        if not (variable.get("available_to") or {}).get("everything"):
+            failures.append(f"{variable['name']} is no longer available to everything: "
+                            f"{variable.get('available_to')}")
+    if not any(variable.get("secret") for variable in saved):
+        failures.append("the home has no secret to check; the upgrade job saves one")
+    if "UPGRADE_REGION" not in [variable["name"] for variable in saved]:
+        failures.append("the variable UPGRADE_REGION from the fixture is gone")
 
     # Then a few of each kind of thing, through every page that shows one.
     runs = check(base, f"/api/runs?limit={SAMPLE * 4}", must_exist=True)
@@ -156,6 +167,13 @@ def main(base: str) -> int:
             time.sleep(2)
         if run.get("status") != "success":
             failures.append(f"run {started} ended as {run.get('status')!r}, not success")
+        # ...and were started with what the previous release had saved.
+        for task_run in run.get("task_runs") or []:
+            if task_run.get("status") != "success":
+                continue
+            received = task_run.get("received_json") or {}
+            if "UPGRADE_REGION" not in (received.get("variables") or []):
+                failures.append(f"task run {task_run['id']} did not receive UPGRADE_REGION: {received}")
 
     if failures:
         print("\nAfter the upgrade:")
