@@ -1675,3 +1675,52 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
 }
 .dock-access:hover { color: var(--text-1); border-color: var(--border-strong); }
 .settings-readonly { margin: 0 2px 4px; font-size: 13px; line-height: 1.55; color: var(--text-2); }
+
+/* ─── Change log ───────────────────────────────────────────
+   Ruled rows, one per change: who, what, when. A row with detail opens to
+   each field as it was and as it is. Shared by Settings and a workflow's
+   History. */
+.change-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
+@media (max-width: 900px) { .change-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 520px) { .change-filters { grid-template-columns: minmax(0, 1fr); } }
+.change-list { list-style: none; margin: 14px 0 0; padding: 0; }
+.change-panel .change-list { margin: 0; padding: 0 24px 16px; }
+.change-item { border-top: 1px solid var(--border); }
+.change-item:first-child { border-top: 0; }
+.change-item summary, .change-plain {
+  display: flex; align-items: baseline; gap: 6px 10px; flex-wrap: wrap; padding: 10px 2px;
+  font-size: 13px; color: var(--text-2); min-width: 0;
+}
+.change-item summary { cursor: pointer; list-style: none; border-radius: var(--r-sm); }
+.change-item summary::-webkit-details-marker { display: none; }
+.change-item summary:hover .change-line { color: var(--text-1); }
+.change-item summary:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-glow); }
+.change-line { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.change-line b { color: var(--text-1); font-weight: 600; }
+.change-item time { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.change-chevron { align-self: center; color: var(--text-3); transition: transform .15s var(--ease-swift); }
+.change-item details[open] .change-chevron { transform: rotate(180deg); }
+.change-fields { margin: 0 2px 12px; display: grid; gap: 6px; }
+.change-fields > div {
+  display: grid; grid-template-columns: minmax(110px, 0.6fr) minmax(0, 2fr); gap: 4px 12px; align-items: start;
+  font-size: 12.5px;
+}
+.change-fields.is-compared > div { grid-template-columns: minmax(110px, 0.6fr) minmax(0, 1fr) minmax(0, 1fr); }
+.change-fields dt { color: var(--text-3); padding-top: 5px; }
+.change-fields dd {
+  margin: 0; padding: 5px 8px; border-radius: var(--r-sm); min-width: 0;
+  font-family: var(--font-mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--bg-code); color: var(--text-1);
+}
+.change-fields dd em { font-family: var(--font-ui); font-style: normal; color: var(--text-3); }
+.change-fields .change-was { color: var(--text-2); text-decoration: line-through; text-decoration-color: var(--border-strong); }
+.change-fields .change-was:has(em) { text-decoration: none; }
+.change-fields .change-now { border-radius: 0 var(--r-sm) var(--r-sm) 0; box-shadow: inset 2px 0 0 var(--accent); }
+@media (max-width: 720px) {
+  .change-fields > div, .change-fields.is-compared > div { grid-template-columns: minmax(0, 1fr); }
+  .change-fields dt { padding-top: 0; }
+}
+.change-more { display: flex; justify-content: center; margin-top: 8px; }
+.change-panel .change-more { margin: 0 0 14px; }
+.change-panel > .settings-error { margin: 0 24px 14px; }
+.change-keep { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }

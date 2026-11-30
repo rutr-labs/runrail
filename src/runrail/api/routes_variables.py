@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from runrail import access, runtime_settings, variables
+from runrail import access, changelog, runtime_settings, variables
 from runrail.api.crud import get_or_404
 from runrail.config import get_settings
 from runrail.db import get_db
@@ -181,6 +181,7 @@ def create_variable(body: VariableIn, db: Session = Depends(get_db)):
     except (variables.VariableError, variables.SecretsKeyError) as exc:
         db.rollback()
         raise _refusal(exc) from None
+    changelog.created(db, row)
     listing = _listing(db)
     return {**listing, "saved": next(v for v in listing["variables"] if v["id"] == row.id)}
 
@@ -188,16 +189,21 @@ def create_variable(body: VariableIn, db: Session = Depends(get_db)):
 @router.patch("/variables/{object_id}")
 def update_variable(object_id: int, body: VariableChange, db: Session = Depends(get_db)):
     row = get_or_404(db, Variable, object_id)
+    before = changelog.snapshot(row)
     try:
         variables.update(db, row, name=body.name, value=body.value, secret=body.secret,
                          description=body.description, available_to=body.available_to)
     except (variables.VariableError, variables.SecretsKeyError) as exc:
         db.rollback()
         raise _refusal(exc) from None
+    changelog.updated(db, before, row)
     return _listing(db)
 
 
 @router.delete("/variables/{object_id}")
 def delete_variable(object_id: int, db: Session = Depends(get_db)):
-    variables.delete(db, get_or_404(db, Variable, object_id))
+    row = get_or_404(db, Variable, object_id)
+    before = changelog.snapshot(row)
+    variables.delete(db, row)
+    changelog.deleted(db, before)
     return _listing(db)

@@ -479,7 +479,9 @@ main {
   display: flex; align-items: center; gap: 6px;
 }
 .field > span em { font-style: normal; font-weight: 400; color: var(--text-3); font-size: 11.5px; }
-.field input, .field select, .field textarea {
+/* The service log's session picker is a bare select outside any .field; it
+   takes the same surface, or it shows the browser's white box on the dark theme. */
+.field input, .field select, .field textarea, .service-log-head select {
   height: 36px; padding: 0 12px;
   text-overflow: ellipsis;
   border-radius: var(--r-sm); border: 1px solid var(--border-strong);
@@ -487,7 +489,7 @@ main {
   transition: border-color .15s, box-shadow .15s;
 }
 .field textarea { height: auto; padding: 10px 12px; min-height: 80px; resize: vertical; }
-.field input:focus, .field select:focus, .field textarea:focus {
+.field input:focus, .field select:focus, .field textarea:focus, .service-log-head select:focus {
   border-color: var(--border-focus);
   box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
 }

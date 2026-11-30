@@ -70,6 +70,18 @@ variables and environment variables are not shown.
   tasks and services inherit only the basics from RunRail's own environment
   rather than all of it.
 
+**The change log.** Changes to workflows, tasks, services, environments,
+projects, variables, settings and tokens are recorded with who made them
+(the owner, a token's name, or the OS account for the CLI), when, and the
+fields before and after. So are approvals, pauses, applied files, restored
+backups and failed sign-ins. Values of variables and secrets, environment
+values, webhook addresses past the host and tokens are not written to it.
+Reading it needs `full` access, and no route edits or deletes an entry;
+entries older than the keep time (a year by default) are pruned. It is a
+record for the people who share a RunRail, not tamper-proof evidence:
+someone with write access to the data folder can edit the database directly,
+and requests refused for a missing or wrong API token are not logged.
+
 **What sign-in does not do.**
 
 - A `full` token can edit a workflow, so it can run any command as RunRail's

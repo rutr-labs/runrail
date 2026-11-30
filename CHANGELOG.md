@@ -9,7 +9,8 @@ Until 1.0, a version reads as follows. The last number (0.8.**2**) moves for any
 RunRail now asks you to sign in. **After upgrading, open the link that
 `runrail serve` prints** (or run `runrail token` for it); the browser stays
 signed in after that. Scripts that call the API need a token from Settings →
-Access. The CLI is unchanged. One migration adds two tables.
+Access. The CLI is unchanged. Two migrations add three tables and one
+column.
 
 Secrets and variables can now be limited to the places that need them. Nothing
 to do on upgrade: everything you have saved stays available to every task and
@@ -63,6 +64,22 @@ service, as before. A second migration adds columns to three tables.
   editors. The dock says "Read only" or "Run access", so it is clear why.
 - **Pause schedule / Resume schedule** on a workflow's page, for `run`
   access and above, without opening the editor.
+- **A change log.** Settings → Change log lists who changed what and when:
+  workflows, tasks, services, environments, projects, variables and secrets,
+  settings, tokens, approvals, pauses, applied YAML files, restored backups
+  and failed sign-ins. Each entry names the owner or the token that made the
+  change, or the OS account for the `runrail` command, and keeps the fields
+  that changed as they were and as they are. A workflow's page has a History
+  panel with the same entries for it and its tasks. Values of variables and
+  secrets, environment values and tokens are never written to it, and a
+  webhook is kept as its host. Entries cannot be edited, are read with
+  `full` access (`GET /api/change-log`,
+  `GET /api/workflows/{id}/history`), and are kept for a year; Settings or
+  `RUNRAIL_CHANGE_LOG_DAYS` changes that.
+- **Runs say who started them.** A run started from the browser, the API or
+  `runrail run` shows the owner, the token's name or the OS account next to
+  its trigger, and `started_by` is on the run in the API. Scheduled and
+  chained runs are unchanged.
 - **HTTPS without a proxy.** `runrail serve` and `runrail api` take
   `--ssl-certfile` and `--ssl-keyfile` (or `RUNRAIL_SSL_CERTFILE` and
   `RUNRAIL_SSL_KEYFILE`).
@@ -97,6 +114,12 @@ service, as before. A second migration adds columns to three tables.
   `docker compose run --rm --user root runrail chown -R runrail:runrail /data`.
   RunRail says so if it finds it cannot write there. Get the sign-in link
   with `docker compose exec runrail runrail token`.
+- **`.env` is read from the data folder, not the current folder.** RunRail
+  used to read a `.env` from wherever it was started, so a checked-out
+  repository could change where its data lives or how it listens. It now
+  reads `$RUNRAIL_HOME/.env` only. If the folder you start it in has a `.env`
+  with `RUNRAIL_` values, RunRail says so at start and names where to move
+  them.
 - **Listening on a network over plain HTTP is warned about**, at start and
   in Settings → Access, in place of the old "RunRail has no sign-in" warning.
 
@@ -105,6 +128,11 @@ service, as before. A second migration adds columns to three tables.
   environment, as was already true of `RUNRAIL_SECRETS_KEY`.
 
 ### Fixed
+- **Popups keep the keyboard.** A dialog is now announced as one to screen
+  readers, takes focus when it opens, keeps Tab inside it, and gives focus
+  back to the button that opened it.
+- **The service log's run picker matches the dark theme** instead of showing
+  the browser's white box.
 - **`runrail api` is a command again.** In 0.9.0 and 0.9.1 it was missing, so
   running the API apart from `runrail worker` and `runrail scheduler` failed
   with "No such command". `runrail serve` was not affected.

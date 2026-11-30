@@ -32,6 +32,7 @@ import { ResumeButton } from './components/ResumeDialog';
 import { SnoozeBadge, SnoozeControl } from './components/SnoozeControl';
 import { WatchdogFields, watchdogValues } from './components/WatchdogFields';
 import { NotificationBell } from './components/NotificationCenter';
+import { WorkflowHistory } from './components/ChangeHistory';
 import { ScheduleGapsPanel, useScheduleGaps, heatmapGapFeed } from './components/ScheduleGaps';
 import { ApprovalField, approvalValues } from './components/ApprovalField';
 import { RunRailMark } from './components/Brand';
@@ -70,6 +71,12 @@ function startsLabel(w: Workflow, names: Map<number, string>, manual = 'Manual o
   if (w.schedule_cron) return cronLabel(w.schedule_cron, w.schedule_timezone);
   if (w.after?.length) return `After ${w.after.map(id => names.get(id) ?? `#${id}`).join(', ')}`;
   return manual;
+}
+
+/** Changes whenever the workflow or one of its tasks is saved, added or
+ *  removed, so its History knows to look again. */
+function historyVersion(w: Workflow & { updated_at?: string }, tasks: (Task & { updated_at?: string })[]): string {
+  return [w.updated_at, w.enabled, ...tasks.map(t => `${t.id}:${t.updated_at}`)].join('|');
 }
 
 /** A trigger type as people say it. "upstream" is the chained start. */
@@ -1857,6 +1864,7 @@ function RunDetail() {
           {run.triggered_by
             ? <>after <Link to={`/runs/${run.triggered_by.run_id}`}>{run.triggered_by.workflow_name ?? 'a workflow'} #{run.triggered_by.run_id}</Link></>
             : triggerLabel(run.trigger_type)}
+          {run.started_by && <> by {run.started_by}</>}
           <i>·</i>{formatDate(run.created_at)}
         </p>
         <h1 style={{ viewTransitionName: `run-${run.id}` } as React.CSSProperties}>
@@ -2011,6 +2019,7 @@ function RunDetail() {
                 ? <Link to={`/runs/${run.triggered_by.run_id}`}>after #{run.triggered_by.run_id}</Link>
                 : triggerLabel(run.trigger_type)}
             </dd></div>
+            {run.started_by && <div><dt>Started by</dt><dd title={run.started_by}>{run.started_by}</dd></div>}
             <div><dt>Duration</dt><dd>{liveDuration(run, now)}</dd></div>
             <div><dt>Tasks</dt><dd>{run.task_runs?.length || 0}</dd></div>
             {/* A run that queues behind a lock does so because of THIS, and the
@@ -3451,6 +3460,8 @@ function WorkflowDetail() {
           <RunTable runs={runs.slice(0, 8)} flows={[w]} onChanged={load} />
         </div>
       )}
+
+      <WorkflowHistory workflowId={w.id} version={historyVersion(w, tasks)} />
 
       </div>
 

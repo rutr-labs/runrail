@@ -1,4 +1,4 @@
-import { createContext, CSSProperties, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, CSSProperties, ReactNode, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { attachComet, CometKind } from '../comet';
 import {
@@ -191,6 +191,13 @@ export function EmptyState({
 const ModalCloseContext = createContext<() => void>(() => {});
 export const useModalClose = () => useContext(ModalCloseContext);
 
+/** What Tab can land on inside `root`, in order. */
+function focusable(root: HTMLElement): HTMLElement[] {
+  const selector = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  return [...root.querySelectorAll<HTMLElement>(selector)].filter(el =>
+    !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0);
+}
+
 export function Modal({
   title, subtitle, onClose, children, wide
 }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
@@ -204,6 +211,39 @@ export function Modal({
     setClosing(true);
     setTimeout(onClose, 160);
   };
+  const box = useRef<HTMLElement>(null);
+  const titleId = useId();
+  // Keyboard focus moves into the dialog when it opens, stays inside it
+  // while it is open (Tab wraps at both ends), and goes back to whatever
+  // opened it when it closes. Without this, Tab walked the page behind.
+  // Read while rendering, before the dialog exists: by the time an effect
+  // runs, a field with autoFocus inside it has already taken focus.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+  useEffect(() => {
+    const node = box.current;
+    if (node && !node.contains(document.activeElement)) {
+      (focusable(node).find(el => !el.classList.contains('modal-close')) ?? node).focus();
+    }
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || !node) return;
+      // Only the topmost dialog keeps focus: one opened from inside this one
+      // (the file browser) is later in the document and takes over.
+      const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (dialogs[dialogs.length - 1] !== node) return;
+      const items = focusable(node);
+      if (items.length === 0) { e.preventDefault(); node.focus(); return; }
+      const first = items[0], last = items[items.length - 1];
+      const active = document.activeElement;
+      if (!node.contains(active)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onTab);
+    return () => {
+      document.removeEventListener('keydown', onTab);
+      if (opener && document.contains(opener)) opener.focus();
+    };
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.isComposing) return;
@@ -222,10 +262,11 @@ export function Modal({
       className={clsx('modal-shade', closing && 'closing')}
       onMouseDown={e => e.target === e.currentTarget && close()}
     >
-      <section className={clsx('modal', wide && 'modal--wide')}>
+      <section ref={box} className={clsx('modal', wide && 'modal--wide')}
+               role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="modal-head">
           <div>
-            <h3 className="modal-title">{title}</h3>
+            <h3 className="modal-title" id={titleId}>{title}</h3>
             {subtitle && <p className="modal-subtitle">{subtitle}</p>}
           </div>
           <button className="modal-close" onClick={close} aria-label="Close"><X size={16} /></button>

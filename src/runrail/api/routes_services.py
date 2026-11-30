@@ -16,6 +16,7 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from runrail import changelog
 from runrail.api.crud import apply_update, get_or_404, save
 from runrail.db import get_db
 from runrail.models import (
@@ -120,7 +121,9 @@ def create_service(data: ServiceIn, db: Session = Depends(get_db)):
     service = Service(**values, windows_json=data.windows, state=ServiceState.stopped,
                       restart_requested=False)
     _check_complete(service)
-    return _out(db, save(db, service))
+    saved = save(db, service)
+    changelog.created(db, saved)
+    return _out(db, saved)
 
 
 @router.get("/services/{service_id}", response_model=ServiceOut)
@@ -133,6 +136,7 @@ def update_service(service_id: int, data: ServiceIn, db: Session = Depends(get_d
     """Changes apply to the next start; the running process keeps the command
     it was started with until it is restarted."""
     service = get_or_404(db, Service, service_id)
+    was = changelog.snapshot(service)
     values = data.model_dump(exclude_unset=True)
     _check_references(db, values)
     if "name" in values:
@@ -153,7 +157,9 @@ def update_service(service_id: int, data: ServiceIn, db: Session = Depends(get_d
     if rescheduled or service.override_reason in ("crash_loop", "exited"):
         clear_hold(service, now())
     service.next_attempt_at = None
-    return _out(db, save(db, service))
+    saved = save(db, service)
+    changelog.updated(db, was, saved)
+    return _out(db, saved)
 
 
 @router.delete("/services/{service_id}", status_code=204)
@@ -166,8 +172,10 @@ def delete_service(service_id: int, db: Session = Depends(get_db)):
         raise HTTPException(409, "Stop the service before deleting it"
                             + ("" if _supervised(db) else
                                " — no supervisor is running to stop it; start `runrail serve`"))
+    was = changelog.snapshot(service)
     db.delete(service)
     db.commit()
+    changelog.deleted(db, was)
     # Its logs go with it; nothing else would ever clean them up.
     shutil.rmtree(log_directory(service_id), ignore_errors=True)
     return Response(status_code=204)

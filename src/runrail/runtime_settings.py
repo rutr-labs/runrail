@@ -177,6 +177,10 @@ DEFINITIONS: tuple[Definition, ...] = (
                "Finished runs older than this are deleted with their logs and artifacts, "
                "every six hours. The newest successful run of each workflow is always kept.",
                from_env=lambda days: days or None),  # RUNRAIL_RETENTION_DAYS=0 has always meant off
+    Definition("change_log_days", "change_log_days", 365, _optional_days, "Keep the change log for",
+               "Entries in the change log older than this are deleted, every six hours. "
+               "Empty keeps them all.",
+               from_env=lambda days: days or None),  # 0 means keep them all, as for runs
     Definition("worker_concurrency", "worker_concurrency", 4, _count(1, 64), "Concurrent runs",
                "How many runs execute at once across all workflows. Applies from the next "
                "claim; running work is never interrupted."),

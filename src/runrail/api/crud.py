@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from runrail import variables
+from runrail import changelog, variables
 from runrail.models import Environment, EnvironmentStatus, TriggerType, Workflow, WorkflowRun
 from runrail.run_parameters import ParameterError, local_today, needs_value, resolve
 
@@ -73,8 +73,18 @@ def create_run(db: Session, workflow: Workflow, trigger: TriggerType, params=Non
                                  day=local_today(workflow.schedule_timezone)))
     return save(db, WorkflowRun(
         workflow_id=workflow.id, status="queued", trigger_type=trigger,
-        parameters_json=values, run_key=run_key,
+        parameters_json=values, run_key=run_key, started_by=started_by(trigger),
     ))
+
+
+#: Triggers a person pulls. The others say what started the run themselves.
+_BY_HAND = (TriggerType.manual, TriggerType.cli, TriggerType.backfill)
+
+
+def started_by(trigger: TriggerType) -> str | None:
+    """Who to name on a run started by hand: the owner or a token's name for
+    the browser or API, the OS account for the `runrail` command."""
+    return changelog.actor()[0] if trigger in _BY_HAND else None
 
 
 def check_schedulable(workflow) -> None:
@@ -116,7 +126,8 @@ def create_backfill(db: Session, workflow: Workflow, start: date, end: date, par
             values = _no_secrets(resolve(workflow.run_parameters_json,
                                          {**(params or {}), "ds": day.isoformat()}, day=day))
             runs.append(WorkflowRun(workflow_id=workflow.id, trigger_type=TriggerType.backfill,
-                                    status="queued", parameters_json=values, run_key=key))
+                                    status="queued", parameters_json=values, run_key=key,
+                                    started_by=started_by(TriggerType.backfill)))
     db.add_all(runs)
     try:
         db.commit()

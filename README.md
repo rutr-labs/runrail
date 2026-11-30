@@ -250,6 +250,19 @@ or put an HTTPS proxy in front and set `RUNRAIL_PUBLIC_URL` to its `https://` ad
 
 In Docker, get the link with `docker compose exec runrail runrail token`.
 
+## Change log
+
+RunRail keeps a record of who changed what: Settings → Change log, and a History panel on each workflow's page. An entry says who made the change (you, or the token's name), when, and each field as it was and as it is now, so "who changed this command, and what was it before" has an answer.
+
+It covers workflows, tasks, services, environments and projects; variables and secrets; settings; tokens made and revoked; approvals and rejections with their note; pausing and resuming; a YAML file applied or a backup restored; and sign-in attempts that failed. Changes made with the `runrail` command are recorded under the OS account that ran it. Each run started by hand also says who started it.
+
+Values are kept out of it. A variable or secret is recorded by name, with a note that its value changed; environment values are blanked; a webhook is kept as its host; tokens are never written. Reading the change log takes `full` access, and nothing in RunRail edits or deletes an entry. Entries are kept for a year unless Settings → Change log says otherwise.
+
+```bash
+curl "http://127.0.0.1:8080/api/change-log?kind=workflow&who=Deploy%20script" \
+  -H "Authorization: Bearer $RUNRAIL_API_TOKEN"
+```
+
 ## Notifications
 
 Set a default webhook on the Settings page (or `RUNRAIL_NOTIFY_WEBHOOK_URL`), or a webhook per workflow. RunRail posts on the first failure after a success, and again when it recovers. A schedule that breaks at midnight sends one message, not three hundred. Ten event kinds go out in all, covering failures, recoveries, auto-pause, approvals, missed schedules, deadlines and services in a crash loop; Settings lets you switch kinds off and set quiet hours, during which nothing is posted — what happened overnight is under the bell in the morning.
@@ -278,7 +291,7 @@ Most of what you would tune lives on the **Settings** page and applies without a
 
 ![Settings](https://raw.githubusercontent.com/rutr-labs/runrail/main/docs/img/08-settings.webp)
 
-An environment variable pins a setting: the page shows it locked and names the variable, so a deployment that configures RunRail in a unit file or `.env` stays exactly what that file says.
+An environment variable pins a setting: the page shows it locked and names the variable, so a deployment that configures RunRail in a unit file or `.env` stays exactly what that file says. A `.env` file is read from RunRail's data folder (`$RUNRAIL_HOME/.env`), not from the folder you start it in, so a repository you happen to be standing in cannot change RunRail's settings.
 
 | Variable | Default |
 |---|---|
@@ -289,6 +302,7 @@ An environment variable pins a setting: the page shows it locked and names the v
 | `RUNRAIL_TASK_PARALLELISM` | `4` concurrent tasks per run |
 | `RUNRAIL_WORKER_POLL_SECONDS` | `1.0` |
 | `RUNRAIL_RETENTION_DAYS` | unset; when set, finished runs older than this are deleted with their logs and artifacts |
+| `RUNRAIL_CHANGE_LOG_DAYS` | `365`; change-log entries older than this are deleted, `0` keeps them all |
 | `RUNRAIL_NOTIFY_WEBHOOK_URL` | unset; default webhook |
 | `RUNRAIL_PUBLIC_URL` | unset; base URL for links inside exported files and reports, and a name RunRail answers to |
 | `RUNRAIL_ALLOWED_HOSTS` | unset; more names RunRail answers to, comma-separated (loopback names and IP addresses always work) |
