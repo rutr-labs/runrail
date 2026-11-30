@@ -13,7 +13,7 @@ from pydantic import (
     model_validator,
 )
 
-from runrail import access
+from runrail import access, variables
 from runrail.crontab import validate_cron
 from runrail.models import (
     EnvironmentStatus,
@@ -44,6 +44,10 @@ def webhook_url(value: str | None) -> str | None:
     if value is None or not value.strip():
         return None
     value = value.strip()
+    if variables.references(value):
+        # Kept in a secret and read when an alert goes out; delivery still
+        # refuses anything that turns out not to be http(s).
+        return value
     parts = urlsplit(value)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError("must be an http(s) URL with a host")
@@ -62,6 +66,8 @@ HIDDEN = "••••••"
 def shown_address(value: str | None) -> str | None:
     if not value or access.may(access.FULL):
         return value
+    if variables.REFERENCE.fullmatch(value.strip()):
+        return value  # only the secret's name, which is not the address
     host = urlsplit(value).hostname
     return f"{urlsplit(value).scheme}://{host}/…" if host else HIDDEN
 
@@ -70,6 +76,14 @@ def shown_values(values: dict[str, Any] | None) -> dict[str, Any] | None:
     if not values or access.may(access.FULL):
         return values
     return {name: HIDDEN for name in values}
+
+
+def no_secret_reference(value: Any, what: str) -> Any:
+    """Refuse {{ secrets.NAME }} in something that ends up on a command line."""
+    texts = value.values() if isinstance(value, dict) else [value]
+    if any(variables.refers_to_secret(text) for text in texts):
+        raise ValueError(f"{what}: {variables.NOT_IN_COMMANDS}")
+    return value
 
 
 class ORMModel(BaseModel):
@@ -295,6 +309,11 @@ class TaskIn(BaseModel):
     requires_approval: bool = False
     approval_prompt: str | None = Field(default=None, max_length=2000)
 
+    @field_validator("command", "script_path", "notebook_path", "sql_path", "cwd", "parameters_json")
+    @classmethod
+    def _no_secrets_on_the_command_line(cls, value: Any) -> Any:
+        return no_secret_reference(value, "A task's command, paths and parameters")
+
     @model_validator(mode="after")
     def check_required_source(self) -> "TaskIn":
         required = {
@@ -316,6 +335,11 @@ class TaskOut(TaskIn, ORMModel):
     workflow_id: int | None
     created_at: UTCDateTime
     updated_at: UTCDateTime
+
+    @field_validator("command", "script_path", "notebook_path", "sql_path", "cwd", "parameters_json")
+    @classmethod
+    def _no_secrets_on_the_command_line(cls, value: Any) -> Any:
+        return value  # shown as stored; the task itself refuses to start
 
 
 class RunCreate(BaseModel):
@@ -342,6 +366,8 @@ class TaskRunOut(ORMModel):
     exit_code: int | None
     error_message: str | None
     rendered_command: str | None
+    #: Names of the variables and secrets it was started with; never values.
+    received_json: dict[str, list[str]] | None = None
     created_at: UTCDateTime
     resume_index: int = 0
     approval_note: str | None = None
@@ -441,7 +467,7 @@ class ServiceIn(BaseModel):
     def _command_is_not_blank(cls, value: str) -> str:
         if not value.strip():
             raise ValueError("Command is required")
-        return value.strip()
+        return no_secret_reference(value.strip(), "A service's command")
 
     @field_validator("windows")
     @classmethod
@@ -480,6 +506,7 @@ class ServiceSessionOut(ORMModel):
     exit_code: int | None = None
     stop_reason: ServiceStopReason | None = None
     command: str | None = None
+    received_json: dict[str, list[str]] | None = None
 
 
 class ServiceOut(ORMModel):

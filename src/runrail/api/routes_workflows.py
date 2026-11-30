@@ -1,4 +1,3 @@
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
@@ -199,11 +198,12 @@ def test_notification(object_id: int, db: Session = Depends(get_db)):
     url = workflow.notify_webhook_url or runtime_settings.current("notify_webhook_url")
     if not url:
         raise HTTPException(400, "No webhook is configured for this workflow or as the default")
-    error = notify.deliver(url, f"🔔 RunRail: test message for workflow '{workflow.name}'.",
-                           event="test", workflow=workflow.name)
+    error = notify.send(url, f"🔔 RunRail: test message for workflow '{workflow.name}'.",
+                        workflow if workflow.notify_webhook_url else None,
+                        event="test", workflow=workflow.name)
     workflow.webhook_error, workflow.webhook_error_at = error, (now() if error else None)
     db.commit()
-    return {"ok": error is None, "error": error, "url_host": urlsplit(url).hostname}
+    return {"ok": error is None, "error": error, "url_host": notify.shown_host(url)}
 
 
 @router.delete("/workflows/{object_id}", status_code=204)
