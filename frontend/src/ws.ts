@@ -31,7 +31,23 @@ class RunRailWS {
   private everLive = false;
   state: SocketState = 'connecting';
 
+  /** Nothing connects until the browser is signed in: the server refuses the
+   *  handshake before that, and retrying it would only fill the console. */
+  private enabled = false;
+
+  start(): void { this.enabled = true; this.connect(); }
+
+  stop(): void {
+    this.enabled = false;
+    if (this.reconnectTimer !== null) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
+    const ws = this.ws;
+    this.ws = null;
+    ws?.close();
+    this.setState('down');
+  }
+
   connect(): void {
+    if (!this.enabled) return;
     if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) return;
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(`${proto}//${location.host}/api/ws`);
@@ -122,7 +138,6 @@ class RunRailWS {
 }
 
 export const rrws = new RunRailWS();
-rrws.connect();
 window.setInterval(() => rrws.heartbeat(), PING_MS);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) rrws.reconnectNow(); });
 window.addEventListener('online', () => rrws.reconnectNow());
