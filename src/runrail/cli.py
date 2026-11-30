@@ -191,7 +191,6 @@ def _offer_first_run_import() -> None:
         raise typer.Exit(1) from exc
 
 
-@app.command()
 def _warn_if_exposed(host: str) -> None:
     """RunRail has no accounts: whoever can reach it can run commands. Say so
     when it is about to listen beyond this machine."""
@@ -204,6 +203,7 @@ def _warn_if_exposed(host: str) -> None:
         fg=typer.colors.YELLOW, err=True)
 
 
+@app.command()
 def api(host: str | None = None, port: int | None = None) -> None:
     """Start the API and bundled web UI only."""
     init_db(); settings = get_settings()
