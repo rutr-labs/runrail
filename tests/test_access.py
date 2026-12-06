@@ -97,11 +97,20 @@ def test_the_cookie_is_marked_secure_over_https(client, monkeypatch):
 
 
 def test_a_wrong_token_is_refused_and_repeated_guesses_have_to_wait(client):
-    owner = access.sign_in_token()
     signed_out(client)
     for _ in range(10):
         assert client.post("/api/auth/sign-in", json={"token": access.new_token()}).status_code == 401
-    assert client.post("/api/auth/sign-in", json={"token": owner}).status_code == 429
+    assert client.post("/api/auth/sign-in", json={"token": access.new_token()}).status_code == 429
+
+
+def test_someone_elses_typos_never_lock_out_a_right_token(client):
+    """Behind a reverse proxy every browser shares the proxy's address. Ten
+    wrong tokens from one person must not stop everyone else signing in."""
+    owner = access.sign_in_token()
+    signed_out(client)
+    for _ in range(12):
+        client.post("/api/auth/sign-in", json={"token": access.new_token()})
+    assert client.post("/api/auth/sign-in", json={"token": owner}).status_code == 200
 
 
 def test_signing_out_ends_the_session(client):
@@ -394,3 +403,34 @@ def test_runrail_token_prints_a_link_for_the_address_it_last_started_on(client, 
     old = access.sign_in_token()
     assert "signed out" in CliRunner().invoke(app, ["token", "--reset"]).output
     assert access.sign_in_token() != old
+
+
+def test_a_container_goes_by_the_address_people_use_not_the_one_it_listens_on(client, monkeypatch, capsys):
+    """In a container RunRail listens on every address whatever the host
+    publishes. The shipped compose file publishes the port on the host alone,
+    and telling everyone their token can be read "on the network" was wrong
+    there. Only an address other machines use says so."""
+    from runrail.cli import _announce
+    settings = _settings(monkeypatch, HOST="0.0.0.0", CONTAINER="true")
+    assert access.on_network(settings) is False
+    _announce(settings, open_browser=False)
+    assert capsys.readouterr().err == ""
+    assert client.get("/api/auth/status").json()["on_network"] is False
+
+    for local in ("http://localhost:8080", "http://127.0.0.1:8080"):
+        assert access.on_network(_settings(monkeypatch, PUBLIC_URL=local)) is False
+
+    shared = _settings(monkeypatch, PUBLIC_URL="http://10.0.0.12:8080")
+    assert access.on_network(shared) is True
+    _announce(shared, open_browser=False)
+    warned = capsys.readouterr().err
+    assert "http://10.0.0.12:8080 over plain HTTP" in warned and "--ssl-certfile" not in warned
+    assert client.get("/api/auth/status").json()["on_network"] is True
+
+    _announce(_settings(monkeypatch, PUBLIC_URL="https://runrail.example.internal"), open_browser=False)
+    assert capsys.readouterr().err == ""
+
+
+def test_outside_a_container_the_listening_address_still_decides(monkeypatch):
+    assert access.on_network(_settings(monkeypatch, HOST="0.0.0.0")) is True
+    assert access.on_network(_settings(monkeypatch, HOST="127.0.0.1")) is False

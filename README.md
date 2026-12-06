@@ -4,7 +4,7 @@
 
 # RunRail
 
-Give the scripts, notebooks and queries you already have schedules, retries, approvals and a full run history. One process, one SQLite file, no rewrites.
+Give the scripts, notebooks and queries you already have schedules, retries, approvals and a full run history. One process, one SQLite file, no rewrites. It runs on one machine, whether that is your laptop, a home server, or a box your team shares.
 
 [![CI](https://github.com/rutr-labs/runrail/actions/workflows/ci.yml/badge.svg)](https://github.com/rutr-labs/runrail/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/runrail.svg)](https://pypi.org/project/runrail/)
@@ -30,6 +30,12 @@ llama-server -m models/qwen2.5-7b-q5.gguf --port 8081
 ```
 
 Started with RunRail, inside weekly windows, or by hand; restarted if it crashes; stopped politely when its window closes; and able to take turns with your workflows on a shared GPU.
+
+## Who it is for
+
+People with a handful of scripts that should run on their own and leave a trace. At home that might be a nightly backup, a market-data pull after the close, or a local model server on the machine with the GPU. At work it is usually the reports and data jobs a small team keeps on one machine.
+
+It installs with pip, needs no admin rights and no internet connection, and sends nothing anywhere.
 
 ## Sixty seconds to a first run
 
@@ -113,9 +119,14 @@ Data lives in a per-user directory:
 | Linux | `~/.local/share/RunRail` (honours `$XDG_DATA_HOME`) |
 | Windows | `%LOCALAPPDATA%\RunRail` |
 
-`RUNRAIL_HOME` moves it, for example `RUNRAIL_HOME=./.runrail` to keep it beside a project. RunRail also reads a `.env` from the directory you start it in, which matters if you launch it from more than one place.
+`RUNRAIL_HOME` moves it, for example `RUNRAIL_HOME=./.runrail` to keep it beside a project. RunRail reads a `.env` from that data folder (`$RUNRAIL_HOME/.env`), not from the directory you start it in.
 
 Rendering notebooks as HTML reports needs an extra: `pipx install "runrail[notebook]"`. Running notebooks does not; papermill goes into the task's own environment for that.
+
+### Guides
+
+- [RunRail on a home server](docs/home-server.md): Docker Compose on whatever stays on at home, opening it from your other devices, and a few things to run: backups, market data after the close, a local model that shares the GPU.
+- [SECURITY.md](SECURITY.md): how sign-in works, and how to report a problem.
 
 ## How it fits together
 
@@ -292,7 +303,7 @@ All of it happens on one machine, using threads and subprocesses. There are no r
 
 SQLite in WAL mode is the default. For PostgreSQL, set `RUNRAIL_DB_URL=postgresql+psycopg://user:password@host:5432/runrail`; the `+psycopg` matters, because a bare `postgresql://` looks for psycopg2, which isn't installed. CI runs the whole suite against both. Logs live under `$RUNRAIL_HOME/logs/`, artifacts under `$RUNRAIL_HOME/artifacts/<id>/`, timestamped so retries never overwrite each other.
 
-Docker is available (`docker compose up --build` starts RunRail with PostgreSQL on port 8080, reachable from this machine only) and entirely optional.
+Docker is available and entirely optional: `docker compose up --build` starts RunRail on port 8080 with its SQLite file in a volume, reachable from this machine only. Adding `-f docker-compose.postgres.yml` puts a PostgreSQL database beside it.
 
 ## Configuration
 
@@ -369,7 +380,7 @@ Secrets travel inside the database, encrypted; the key stays out of a backup unl
 
 ## Worth knowing
 
-- It's built for one person or a small team on one machine. There is one owner and there are tokens with scopes, not user accounts. Anyone with full access can run any command as the user RunRail runs as, so give `full` tokens the way you would give a shell. If you open the port beyond localhost, serve HTTPS (see [Signing in](#signing-in)) and narrow `RUNRAIL_BROWSE_ROOT` while you're there.
+- It's built for one person, a household or a small team on one machine. There is one owner and there are tokens with scopes, not user accounts. Full access includes editing the commands RunRail runs, so hand it out as you would a login on that machine; Read or Run is enough for most people. If you open it up beyond your own computer, serve HTTPS (see [Signing in](#signing-in)).
 - RunRail answers only to `localhost`, IP addresses and the names you give it, which is what stops a website from reaching it through DNS rebinding. If you reach it by a domain name (`runrail.mycompany.com`), set `RUNRAIL_PUBLIC_URL` to that address or add the name to `RUNRAIL_ALLOWED_HOSTS`.
 - Work runs on a single machine. Plenty happens in parallel there, but there are no remote workers.
 - SQL tasks run against SQLite only.

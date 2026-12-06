@@ -1,0 +1,27 @@
+# Keep the build to what the image is made from. Without this, a developer's
+# node_modules (built for their own machine) replaces the one the image just
+# installed, and the frontend build fails.
+.git
+.github
+.claude
+.venv
+venv
+**/node_modules
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+frontend/test-results
+frontend/playwright-report
+src/runrail/web/static
+tests
+docs
+*.md
+!README.md
+.env
+.env.*
+!.env.example
+.runrail
+dist
+build
+*.egg-info

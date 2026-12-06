@@ -121,6 +121,12 @@ service, as before. A third migration adds columns to three tables.
   it as a variable in Settings, or set `RUNRAIL_CLEAN_TASK_ENV=false`.
 - **A test message to a webhook kept in a secret says "Delivered"** without
   naming the host, and `url_host` in the API's answer is null.
+- **`docker compose up` now uses SQLite**, like every other install. **If
+  you already run RunRail with compose, your data is in PostgreSQL:** keep
+  using it by adding the new file to each command,
+  `docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d`.
+  Without it RunRail starts on a new, empty SQLite database; nothing is
+  deleted, and the PostgreSQL volume is still there.
 - **The container runs as an ordinary user**, not root, with a health check.
   A data volume made by an earlier image belongs to root; hand it over once
   with
@@ -135,12 +141,39 @@ service, as before. A third migration adds columns to three tables.
   them.
 - **Listening on a network over plain HTTP is warned about**, at start and
   in Settings → Access, in place of the old "RunRail has no sign-in" warning.
+  In a container, where RunRail cannot see how its port is published, it
+  warns only when `RUNRAIL_PUBLIC_URL` is an address other machines use.
 
 ### Security
+- The interface's JavaScript packages are updated to releases with their
+  published fixes: react-router, which is part of the interface, and vite,
+  vitest and their dependencies, which are only used to build and test it.
 - Tasks and services are no longer started with `RUNRAIL_TOKEN` in their
   environment, as was already true of `RUNRAIL_SECRETS_KEY`.
 
 ### Fixed
+- **The interface holds together on a phone, a tablet and a wide screen.**
+  A review at five widths in both themes found and fixed: the service log
+  was hard to read in the light theme; a long token name broke one letter
+  per line on a phone; the change-log filters, a timezone and several
+  status lines were cut off; the approval panel, the Reject confirmation,
+  the Resume and Share dialogs and the run-form editor were cramped on a
+  phone; workflow names on the timetable and timeline were cut to a few
+  letters; the snooze popover was see-through and could run off the screen;
+  list headers and dialog buttons did not line up; heatmaps sat small in
+  wide cards; and wallboard tiles left cards alone on a row. Picking where a
+  secret goes now has a filter once there are many places.
+- **A wrong token never blocks a right one.** After ten wrong tokens from
+  one address, RunRail turned away every sign-in from it for five minutes,
+  right ones included. Behind a reverse proxy everyone arrives from the
+  proxy's address, so one person's typos signed everyone else out. Now only
+  further wrong tokens wait.
+- **The change log records a run of wrong tokens as one event.** It wrote a
+  row per attempt; it now writes one when an address first gets it wrong and
+  one if it reaches the limit.
+- **The Docker image builds from a folder where the frontend was built.**
+  With no `.dockerignore`, a local `node_modules` replaced the one the image
+  had just installed and the build failed.
 - **Popups keep the keyboard.** A dialog is now announced as one to screen
   readers, takes focus when it opens, keeps Tab inside it, and gives focus
   back to the button that opened it.

@@ -31,6 +31,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -129,6 +130,21 @@ def check_startup(host: str, settings: Settings | None = None) -> None:
     if bool(settings.ssl_certfile) != bool(settings.ssl_keyfile):
         raise AccessError("HTTPS needs both a certificate and its key: "
                           "set --ssl-certfile and --ssl-keyfile together.")
+
+
+def on_network(settings: Settings | None = None) -> bool:
+    """Whether other machines can reach this RunRail, as far as it can tell.
+
+    Normally that is the address it listens on. In a container it listens on
+    every address whatever happens outside: the port may be published on the
+    host alone, which is what the shipped compose file does, and warning
+    everyone about a network they are not on helps nobody. There, the address
+    people are told to use says it: a public_url that is not this machine."""
+    settings = settings or get_settings()
+    if settings.container:
+        host = urlsplit(settings.public_url or "").hostname
+        return bool(host) and not is_loopback(host)
+    return not is_loopback(settings.host)
 
 
 def serves_https(settings: Settings | None = None) -> bool:
