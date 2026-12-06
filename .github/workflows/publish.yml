@@ -1,6 +1,7 @@
-name: Publish to PyPI
+name: Publish a release
 
-# Publishes to PyPI when a GitHub Release is published (e.g. the v0.3.0 release).
+# Publishes to PyPI when a GitHub Release is published (e.g. the v0.3.0 release),
+# then the Docker image to ghcr.io/rutr-labs/runrail.
 # Uses PyPI Trusted Publishing (OIDC) — no API token/secret is stored.
 #
 # One-time PyPI setup (Project → Settings → Publishing → Add a pending publisher):
@@ -22,7 +23,8 @@ on:
         default: testpypi
 
 # Nothing here writes to the repository. The publish jobs add only the OIDC
-# token PyPI's Trusted Publishing needs, inside the protected environments.
+# token PyPI's Trusted Publishing needs, inside the protected environments,
+# and the image job adds the right to push to this repository's packages.
 permissions:
   contents: read
 
@@ -97,3 +99,46 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+
+  # The Docker image, for Intel/AMD and ARM machines (a Raspberry Pi, most
+  # mini PCs and Macs). It waits for the PyPI publish, so the one approval of
+  # the pypi environment releases both, and nothing is pushed for a release
+  # whose PyPI upload failed. Before pushing, the same check the pull requests
+  # run: the image starts, signs in and runs a task.
+  image:
+    needs: publish-pypi
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the image before pushing it
+        run: scripts/check_image.sh
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # 0.10.0 is tagged 0.10.0 and 0.10, and latest unless it is a pre-release.
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302  # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          flavor: |
+            latest=auto
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

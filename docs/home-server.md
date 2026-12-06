@@ -10,13 +10,17 @@ The examples use `10.0.0.12` as the server's address. Use your own.
 
 ## Start it
 
+Make a folder for it, put the compose file in it, and start it:
+
 ```bash
-git clone https://github.com/rutr-labs/runrail.git
-cd runrail
-docker compose up --build -d
+mkdir runrail && cd runrail
+curl -fsSLO https://raw.githubusercontent.com/rutr-labs/runrail/main/docker-compose.yml
+docker compose up -d
 ```
 
-The first build takes a few minutes. Everything RunRail keeps goes into one Docker volume, with the database as a single SQLite file inside it.
+That pulls the published image, which runs on Intel and AMD machines and on ARM ones such as a Raspberry Pi. Everything RunRail keeps goes into one Docker volume, with the database as a single SQLite file inside it.
+
+To build the image yourself instead, clone the repository and run `docker compose up --build -d` in it.
 
 ## Sign in
 
@@ -47,7 +51,7 @@ To use it away from home, connect to your home network with a VPN and open the s
 
 ## Your scripts
 
-The compose file mounts the repository folder at `/workspace`. To use a scripts folder from somewhere else on the server, add it under `volumes`:
+The compose file mounts the folder it is in at `/workspace`. To use a scripts folder from somewhere else on the server, add it under `volumes`:
 
 ```yaml
     volumes:
@@ -158,11 +162,13 @@ docker compose up -d
 ## Upgrading
 
 ```bash
-git pull
-docker compose up --build -d
+docker compose pull
+docker compose up -d
 ```
 
-If you would rather use PostgreSQL than SQLite, `docker-compose.postgres.yml` in the repository adds it; the comment at the top of that file has the command.
+`latest` follows each release. To stay on one version, put it in the compose file instead, for example `ghcr.io/rutr-labs/runrail:0.10`, which gets fixes but not the next version up. If you built the image from a clone, `git pull` and `docker compose up --build -d` instead.
+
+If you would rather use PostgreSQL than SQLite, download [`docker-compose.postgres.yml`](../docker-compose.postgres.yml) into the same folder; the comment at the top of that file has the command.
 
 If RunRail says it cannot write to its data folder after an upgrade from a version before 0.10, run this once. Newer images no longer run as root, and the old volume needs handing over:
 
