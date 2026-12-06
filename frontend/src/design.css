@@ -812,7 +812,9 @@ a.instrument:hover { background: var(--bg-hover); }
 @media (max-width: 640px) { .instruments { grid-template-columns: repeat(2, minmax(0, 1fr)); } .instrument { padding: 20px 16px; } .instrument-value { font-size: 34px; } }
 
 /* ─── Now: lower grid ─────────────────────────────────── */
-.now-history { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: stretch; }
+/* The long view takes a fixed share beside the activity chart: its heatmap
+   spreads to the width it is given, so it cannot size the column itself. */
+.now-history { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
 .now-history > .panel { margin-bottom: 20px; }
 @media (max-width: 1280px) { .now-history { grid-template-columns: minmax(0, 1fr); } }
 .year-panel-body { padding: 4px 24px 22px; overflow-x: auto; }
@@ -1026,6 +1028,12 @@ a.tick:hover { transform: scaleY(1.3); }
 .facts dd { min-width: 0; font-size: 13px; font-weight: 550; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .facts dd a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .facts-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+/* A value that is all of its parts (a service's CPU · cores · memory) wraps
+   onto a second line instead of losing its end. */
+.facts dd.facts-wrap { overflow: visible; white-space: normal; text-wrap: balance; }
+/* One fact of a wrapping status line: it moves to the next line whole, and
+   only breaks inside itself if it is longer than the line. */
+.line-part { display: inline-block; max-width: 100%; }
 .facts-extra { padding: 16px 22px 20px; border-top: 1px solid var(--hairline); }
 .facts-extra h3 { font-size: 13px; font-weight: 600; }
 .facts-extra p { margin-top: 2px; font-size: 12px; color: var(--text-3); }
@@ -1330,7 +1338,9 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
 .sw-ident h3 a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sw-ident h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .sw-ident h3 .status-badge { flex: none; }
-.sw-ident .service-line { margin-top: 3px; min-height: 0; font-size: 12.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Wraps rather than ellipsising: the status line ends in the numbers
+   (CPU, memory) that are the reason to read it. */
+.sw-ident .service-line { margin-top: 3px; min-height: 0; font-size: 12.5px; color: var(--text-3); overflow-wrap: break-word; }
 .sw-ident .service-chips { margin-top: 8px; }
 .service-card.is-ok .lane-signal { --sig: var(--success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 20%, transparent); }
 
@@ -1398,8 +1408,13 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
   padding-block: 16px 12px; border-top: 0;
   font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-3);
 }
-.list--projects .list-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 150px auto; }
-.list--envs .list-row { grid-template-columns: 7px minmax(0, 1fr) 110px 90px 100px auto; }
+/* Projects and environments carry a header row, and each row is its own
+   grid: with an "auto" actions column the header, whose last cell is empty,
+   shared its width out differently from the rows and every heading sat off
+   its values. The actions column is a fixed width instead, the same for all. */
+.list--projects .list-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 150px var(--list-actions); }
+.list--envs .list-row { grid-template-columns: 7px minmax(0, 1fr) 110px 90px 100px var(--list-actions); }
+.list--projects, .list--envs { --list-actions: 120px; }
 .list--artifacts .list-row { grid-template-columns: 34px minmax(0, 1fr) 96px 86px auto; }
 .list-main { min-width: 0; }
 .list-main h3 { font-size: 14.5px; font-weight: 600; letter-spacing: -0.012em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1623,6 +1638,27 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
   font-variant-numeric: tabular-nums; color: var(--text-1); white-space: nowrap;
 }
 .wallboard-clock small { font-size: 0.34em; font-weight: 500; letter-spacing: -0.02em; color: var(--text-3); }
+/* The digits' tight tracking pulled the seconds into the last minute digit. */
+.wallboard-clock small:first-of-type { margin-left: 0.28em; }
+/* One column count for the whole board: the waiting cards, the services
+   and the workflow tiles all sit on the same vertical lines, so no row
+   ends with a card on its own under a grid of a different width. The steps
+   match where a 380px tile used to fit one more. */
+.wallboard { --wb-cols: 1; }
+@media (min-width: 860px)  { .wallboard { --wb-cols: 2; } }
+@media (min-width: 1240px) { .wallboard { --wb-cols: 3; } }
+@media (min-width: 1660px) { .wallboard { --wb-cols: 4; } }
+@media (min-width: 2060px) { .wallboard { --wb-cols: 5; } }
+.wallboard-grid, .wallboard-strip { display: grid; grid-template-columns: repeat(var(--wb-cols), minmax(0, 1fr)); gap: 22px; }
+.wb-service-grid { grid-template-columns: repeat(var(--wb-cols), minmax(0, 1fr)); gap: 12px 22px; }
+/* Below two tile columns the compact service cards still pair up, until a
+   phone. */
+@media (min-width: 561px) and (max-width: 859px) { .wb-service-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* In a grid cell the card is as wide as its column, so its body gives way
+   instead of holding a 300px floor: the run's line wraps rather than
+   losing how long it has waited. */
+.wallboard-strip .wallboard-live-body { flex: 1; min-width: 0; max-width: none; }
+.wallboard-strip .wallboard-live-card small { display: block; overflow: visible; white-space: normal; }
 .wallboard .board { --lane-h: 46px; --name-w: 280px; }
 .wallboard .lane-name a { font-size: 15.5px; }
 .wallboard .board-title h2 { font-size: 22px; }

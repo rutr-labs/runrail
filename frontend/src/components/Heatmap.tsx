@@ -28,8 +28,9 @@ import type { GapDay } from './ScheduleGaps';
 
 type DayStat = { date: string; success: number; failed: number; other: number };
 
+/* Legend swatches keep the old fixed size; the grid's own cells are sized by
+   the stylesheet to the card they sit in (see .run-heatmap). */
 const CELL = 12;
-const GAP = 3;
 const DAY_MS = 86_400_000;
 /** Share of a day's finished runs that must fail before the day reads as mixed. */
 const MIXED_RATE = 0.05;
@@ -161,7 +162,12 @@ export function RunHeatmap({
     });
     const month = weekStart.getMonth();
     if (month !== lastMonth) {
-      monthLabels.push({ index: week, label: weekStart.toLocaleDateString(undefined, { month: 'short' }) });
+      const label = { index: week, label: weekStart.toLocaleDateString(undefined, { month: 'short' }) };
+      // A range that opens in a month's last days would print two names a
+      // column apart, on top of each other; the stub month gives way.
+      const prev = monthLabels[monthLabels.length - 1];
+      if (prev && prev.index === 0 && week < 3) monthLabels[monthLabels.length - 1] = label;
+      else monthLabels.push(label);
       lastMonth = month;
     }
     columns.push({ key: weekStart.getTime(), days });
@@ -188,10 +194,10 @@ export function RunHeatmap({
           ))}
         </div>
       )}
-      <div className="run-heatmap">
-        <div className="run-heatmap-months" style={{ paddingLeft: 26 }}>
+      <div className="run-heatmap" style={{ '--hm-cols': columns.length } as CSSProperties}>
+        <div className="run-heatmap-months">
           {monthLabels.map(({ index, label }, i) => (
-            <span key={i} style={{ left: index * (CELL + GAP) }}>{label}</span>
+            <span key={i} style={{ gridColumn: index + 1 }}>{label}</span>
           ))}
         </div>
         <div className="run-heatmap-body">
@@ -199,10 +205,10 @@ export function RunHeatmap({
             {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <span key={d}>{d}</span>)}
           </div>
           {/* Keyed on the range so switching replays the columnar wave-in. */}
-          <div key={weeks} className="run-heatmap-grid" style={{ gap: GAP }}>
+          <div key={weeks} className="run-heatmap-grid">
             {columns.map((col, colIndex) => (
               <div key={col.key} className="run-heatmap-col"
-                   style={{ gap: GAP, animationDelay: `${colIndex * 10}ms` }}>
+                   style={{ animationDelay: `${colIndex * 10}ms` }}>
                 {col.days.map(({ stat, date, key }, dow) => {
                   const t = date.getTime();
                   const runs = stat ? stat.success + stat.failed + stat.other : 0;
@@ -233,7 +239,6 @@ export function RunHeatmap({
                         ? ` · ${stat.success} ok${stat.failed ? ` · ${stat.failed} failed` : ''}${stat.other ? ` · ${stat.other} other` : ''}`
                         : ' · no runs') + gapTip;
                   const style: CSSProperties = {
-                    width: CELL, height: CELL,
                     visibility: stat === undefined ? 'hidden' : 'visible',
                     background: cellColor(stat),
                   };
@@ -261,24 +266,36 @@ export function RunHeatmap({
             ))}
           </div>
         </div>
+        {/* Each swatch is kept with its word, so a narrow card wraps the
+            legend between keys instead of cutting it off at the edge. */}
         <div className="run-heatmap-legend">
-          <span>Fewer</span>
-          {[0.3, 0.5, 0.75, 1].map(o => (
-            <span key={o} className="run-heatmap-cell" style={{ width: CELL, height: CELL, background: fade('var(--success)', o) }} />
-          ))}
-          <span>More</span>
-          <span className="run-heatmap-cell" style={{ width: CELL, height: CELL, background: fade('var(--warning)', 0.85), marginLeft: 10 }} />
-          <span>Mixed</span>
-          <span className="run-heatmap-cell" style={{ width: CELL, height: CELL, background: fade('var(--danger)', 0.85) }} />
-          <span>Failing</span>
+          <span className="run-heatmap-key">
+            <span>Fewer</span>
+            {[0.3, 0.5, 0.75, 1].map(o => (
+              <span key={o} className="run-heatmap-cell" style={{ width: CELL, height: CELL, background: fade('var(--success)', o) }} />
+            ))}
+            <span>More</span>
+          </span>
+          <span className="run-heatmap-key">
+            <span className="run-heatmap-cell" style={{ width: CELL, height: CELL, background: fade('var(--warning)', 0.85) }} />
+            <span>Mixed</span>
+          </span>
+          <span className="run-heatmap-key">
+            <span className="run-heatmap-cell" style={{ width: CELL, height: CELL, background: fade('var(--danger)', 0.85) }} />
+            <span>Failing</span>
+          </span>
           {gaps && (
             <>
-              <span className="run-heatmap-cell run-heatmap-cell--missed"
-                    style={{ width: CELL, height: CELL, background: 'var(--hm-empty, rgba(127,127,127,0.10))', marginLeft: 10 }} />
-              <span>Missed</span>
-              <span className="run-heatmap-cell run-heatmap-cell--paused"
-                    style={{ width: CELL, height: CELL, background: 'transparent' }} />
-              <span>Paused</span>
+              <span className="run-heatmap-key">
+                <span className="run-heatmap-cell run-heatmap-cell--missed"
+                      style={{ width: CELL, height: CELL, background: 'var(--hm-empty, rgba(127,127,127,0.10))' }} />
+                <span>Missed</span>
+              </span>
+              <span className="run-heatmap-key">
+                <span className="run-heatmap-cell run-heatmap-cell--paused"
+                      style={{ width: CELL, height: CELL, background: 'transparent' }} />
+                <span>Paused</span>
+              </span>
             </>
           )}
         </div>
