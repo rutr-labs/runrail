@@ -65,7 +65,7 @@ def _status(request: Request) -> dict:
         "scope": principal.scope if principal else None,
         # For the notice on the Access section: reachable from other machines
         # over plain HTTP, where the token can be read on the way.
-        "on_network": not access.is_loopback(settings.host),
+        "on_network": access.on_network(settings),
         "https": request.url.scheme == "https" or access.serves_https(settings),
     }
 

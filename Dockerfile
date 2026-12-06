@@ -20,7 +20,7 @@ RUN groupadd --system --gid 10001 runrail \
 # Tasks and services start with a clean environment: what a program needs to
 # run, plus your variables and secrets, and not whatever the container was
 # started with. RUNRAIL_TASK_ENV_PASS_THROUGH names anything else they need.
-ENV RUNRAIL_HOME=/data RUNRAIL_HOST=0.0.0.0 RUNRAIL_CLEAN_TASK_ENV=true
+ENV RUNRAIL_HOME=/data RUNRAIL_HOST=0.0.0.0 RUNRAIL_CLEAN_TASK_ENV=true RUNRAIL_CONTAINER=true
 VOLUME /data
 EXPOSE 8080
 USER runrail
