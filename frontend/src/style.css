@@ -2076,6 +2076,11 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 @media (max-width: 560px) {
   .approval-gate-task-sep { display: none; }
   .approval-gate-actions-hint { display: none; }
+  /* Too narrow for three columns: the glyph and the timer share the top
+     line, and the words take the full width under them. */
+  .approval-gate-head { flex-wrap: wrap; row-gap: 12px; }
+  .approval-gate-headtext { order: 1; flex-basis: 100%; }
+  .approval-gate-timer { margin-left: auto; }
 }
 
 /* ═══ Resume dialog ═════════════════════════════════════

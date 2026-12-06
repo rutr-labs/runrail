@@ -445,7 +445,10 @@ function GateDecision({ gate, run, tasks, prompt, now, onSettled, onDecided }: {
         <div className="approval-gate-confirm" role="alertdialog" aria-label="Confirm rejection">
           <span className="approval-gate-confirm-text">
             <CircleSlash size={13} />
-            Rejecting skips everything downstream and lands run #{run.id} as <b>cancelled</b>. It cannot be undone — only a resume or a fresh run gets you back.
+            {/* One element, so the sentence wraps as text rather than as flex items. */}
+            <span>
+              Rejecting skips everything downstream and lands run #{run.id} as <b>cancelled</b>. It cannot be undone — only a resume or a fresh run gets you back.
+            </span>
           </span>
           <div className="approval-gate-confirm-actions">
             <Button variant="ghost" size="sm" onClick={() => setConfirming(false)} disabled={busy !== null}>
