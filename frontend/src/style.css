@@ -3731,6 +3731,15 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 }
 .service-section legend { font-size: 12.5px; font-weight: 700; color: var(--text-1); padding: 0 6px; }
 .service-section .segmented button { display: inline-flex; align-items: center; gap: 6px; }
+/* The pickers inside dialogs ("When it runs", a task's type): each option
+   keeps one line and a little air at its ends. On a phone four options
+   with their glyphs do not fit a dialog's width, so the glyphs go and the
+   words stay. */
+.service-section .segmented button, .type-pick button { min-width: 0; padding-inline: 10px; white-space: nowrap; }
+@media (max-width: 560px) {
+  .service-section .segmented button, .type-pick button { padding-inline: 6px; }
+  .service-section .segmented button svg, .type-pick button i { display: none; }
+}
 .service-zone { max-width: 420px; }
 .timeout-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .timeout-row input[type="number"] { width: 84px; }

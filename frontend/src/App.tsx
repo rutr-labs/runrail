@@ -3734,7 +3734,7 @@ function TaskModal({ workflowId, tasks, project, defaultEnvironment, onClose, do
           <div className="callout">No project is attached to this workflow. File browsing starts at the server browse root.</div>
         )}
         <label className="field"><span>Task name</span><input name="name" placeholder="extract-customers" required autoFocus /></label>
-        <div className="segmented">
+        <div className="segmented type-pick">
           {([['shell', '›_', 'Shell'], ['python', 'Py', 'Python'], ['notebook', 'Nb', 'Notebook'], ['sql', 'SQL', 'SQL']] as const).map(([v, icon, label]) => (
             <button key={v} type="button" className={type === v ? 'active' : ''} onClick={() => { setType(v); setPath(''); }}>
               <i>{icon}</i>{label}
@@ -3830,7 +3830,7 @@ function EditTaskModal({ task, tasks, project, onClose, done }: { task: Task; ta
     <Modal title="Edit task" subtitle="Update this task's configuration." onClose={onClose}>
       <form className="modal-body form-stack" onSubmit={submit}>
         <label className="field"><span>Task name</span><input name="name" defaultValue={task.name} required autoFocus /></label>
-        <div className="segmented">
+        <div className="segmented type-pick">
           {([['shell', '›_', 'Shell'], ['python', 'Py', 'Python'], ['notebook', 'Nb', 'Notebook'], ['sql', 'SQL', 'SQL']] as const).map(([v, icon, label]) => (
             <button key={v} type="button" className={type === v ? 'active' : ''} onClick={() => { setType(v); setPath(''); }}>
               <i>{icon}</i>{label}
