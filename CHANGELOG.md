@@ -17,6 +17,10 @@ to do on upgrade: everything you have saved stays available to every task and
 service, as before. A third migration adds columns to three tables.
 
 ### Added
+- **A published Docker image.** Each release now puts an image at
+  `ghcr.io/rutr-labs/runrail` (tagged `0.10.0`, `0.10` and `latest`), for
+  Intel/AMD and ARM machines. The compose file uses it, so `docker compose
+  up -d` no longer builds anything; `--build` still builds from a checkout.
 - **Apprise as a notification target.** An alert address can be an
   [Apprise](https://github.com/caronc/apprise) URL — `discord://`, `tgram://`,
   `ntfy://`, `pover://`, `mailto://` and more — in the default webhook or a

@@ -307,7 +307,7 @@ All of it happens on one machine, using threads and subprocesses. There are no r
 
 SQLite in WAL mode is the default. For PostgreSQL, set `RUNRAIL_DB_URL=postgresql+psycopg://user:password@host:5432/runrail`; the `+psycopg` matters, because a bare `postgresql://` looks for psycopg2, which isn't installed. CI runs the whole suite against both. Logs live under `$RUNRAIL_HOME/logs/`, artifacts under `$RUNRAIL_HOME/artifacts/<id>/`, timestamped so retries never overwrite each other.
 
-Docker is available and entirely optional: `docker compose up --build` starts RunRail on port 8080 with its SQLite file in a volume, reachable from this machine only. Adding `-f docker-compose.postgres.yml` puts a PostgreSQL database beside it.
+Docker is available and entirely optional. Each release publishes an image, `ghcr.io/rutr-labs/runrail`, for Intel/AMD and ARM machines, and `docker compose up -d` with the compose file in this repository starts it on port 8080 with its SQLite file in a volume, reachable from this machine only. Adding `-f docker-compose.postgres.yml` puts a PostgreSQL database beside it; `--build` builds the image from a checkout instead.
 
 ## Configuration
 

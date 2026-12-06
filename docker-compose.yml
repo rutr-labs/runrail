@@ -1,10 +1,13 @@
 # RunRail with its database in one SQLite file, which is all most setups need:
 #
-#   docker compose up --build -d
+#   docker compose up -d
 #
-# To use PostgreSQL instead, add docker-compose.postgres.yml (see that file).
+# That pulls the published image. To build it from this checkout instead,
+# add --build. To use PostgreSQL, add docker-compose.postgres.yml (see that
+# file). To upgrade: docker compose pull && docker compose up -d
 services:
   runrail:
+    image: ghcr.io/rutr-labs/runrail:latest
     build: .
     # Sign in with the link from:  docker compose exec runrail runrail token
     # Published on this machine only. To reach it from other devices, publish
