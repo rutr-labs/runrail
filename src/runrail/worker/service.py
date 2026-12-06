@@ -18,7 +18,7 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Session, selectinload
 
-from runrail import chaining, runtime_settings, variables
+from runrail import chaining, runtime_settings, shell_values, variables
 from runrail.api.ws import manager as _ws_manager
 from runrail.config import get_settings
 from runrail.db import SessionLocal
@@ -336,6 +336,11 @@ def _run_task(db: Session, run: WorkflowRun, workflow: Workflow, task: Task) -> 
                                   for key, value in (task.parameters_json or {}).items())):
                 if variables.refers_to_secret(text):
                     raise RuntimeError(f"The task's {label}: {variables.NOT_IN_COMMANDS}")
+            # Checked when the run was started by hand; again here, for a run
+            # the schedule or another workflow queued, or one queued before
+            # the command last changed.
+            shell_values.check(shell_values.shell_commands([task]), run.parameters_json,
+                               workflow.run_parameters_json)
             # The variables and secrets available to this workflow and its
             # project first; the environment's own, applied next, win over
             # them, and may refer to a secret.

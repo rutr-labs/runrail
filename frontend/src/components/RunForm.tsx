@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowDown, ArrowUp, ListChecks, Plus, Trash2 } from 'lucide-react';
 import clsx from 'clsx';
 import {
-  PARAMETER_TYPES, defaultNote, draftOf, draftProblem, labelOf, localDate, toDefinitions,
+  PARAMETER_TYPES, RAW_HELP, defaultNote, draftOf, draftProblem, labelOf, localDate, toDefinitions,
   type DraftParameter, type FormValues, type ParameterType, type RunParameter,
 } from '../runForms';
 
@@ -99,6 +99,12 @@ export function RunFormEditor({ initial }: { initial?: RunParameter[] | null }) 
               <label className="runform-required">
                 <input type="checkbox" checked={d.required} onChange={e => change(d.key, { required: e.target.checked })} />
                 Required
+              </label>
+            )}
+            {d.type === 'text' && (
+              <label className="runform-required" title={RAW_HELP}>
+                <input type="checkbox" checked={d.raw} onChange={e => change(d.key, { raw: e.target.checked })} />
+                Raw: allow any characters in commands
               </label>
             )}
           </div>

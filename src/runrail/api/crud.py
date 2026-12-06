@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from runrail import changelog, variables
+from runrail import changelog, shell_values, variables
 from runrail.models import Environment, EnvironmentStatus, TriggerType, Workflow, WorkflowRun
 from runrail.run_parameters import ParameterError, local_today, needs_value, resolve
 
@@ -71,6 +71,9 @@ def create_run(db: Session, workflow: Workflow, trigger: TriggerType, params=Non
     form and its defaults filled in. ParameterError says what is wrong."""
     values = _no_secrets(resolve(workflow.run_parameters_json, params,
                                  day=local_today(workflow.schedule_timezone)))
+    # Said now, to whoever is starting the run, and checked again when each
+    # task starts (the worker), for runs that were queued some other way.
+    shell_values.check(shell_values.shell_commands(workflow.tasks), values, workflow.run_parameters_json)
     return save(db, WorkflowRun(
         workflow_id=workflow.id, status="queued", trigger_type=trigger,
         parameters_json=values, run_key=run_key, started_by=started_by(trigger),
@@ -117,6 +120,7 @@ def create_backfill(db: Session, workflow: Workflow, start: date, end: date, par
     existing = set(db.scalars(select(WorkflowRun.run_key).where(
         WorkflowRun.run_key.like(f"backfill:{workflow.id}:%")
     )))
+    commands = shell_values.shell_commands(workflow.tasks)
     runs = []
     for offset in range(days):
         day = start + timedelta(days=offset)
@@ -125,6 +129,7 @@ def create_backfill(db: Session, workflow: Workflow, start: date, end: date, par
             # Relative date defaults ("yesterday") count from the day backfilled.
             values = _no_secrets(resolve(workflow.run_parameters_json,
                                          {**(params or {}), "ds": day.isoformat()}, day=day))
+            shell_values.check(commands, values, workflow.run_parameters_json)
             runs.append(WorkflowRun(workflow_id=workflow.id, trigger_type=TriggerType.backfill,
                                     status="queued", parameters_json=values, run_key=key,
                                     started_by=started_by(TriggerType.backfill)))

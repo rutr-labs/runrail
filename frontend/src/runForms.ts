@@ -14,6 +14,8 @@ export interface RunParameter {
   default?: string | number | boolean;
   choices?: string[];
   required?: boolean;
+  /** Text only: any characters may go into a command. See RAW_HELP. */
+  raw?: boolean;
 }
 
 export const PARAMETER_TYPES: { type: ParameterType; label: string }[] = [
@@ -109,6 +111,7 @@ export interface DraftParameter {
   key: number;
   name: string; type: ParameterType; label: string; help: string;
   defaultText: string; defaultBool: boolean; choicesText: string; required: boolean;
+  raw: boolean;
 }
 
 let nextKey = 1;
@@ -120,6 +123,7 @@ export function draftOf(p?: RunParameter): DraftParameter {
     defaultBool: p?.type === 'bool' && p.default === true,
     choicesText: (p?.choices ?? []).join(', '),
     required: p?.required ?? false,
+    raw: p?.type === 'text' && p.raw === true,
   };
 }
 
@@ -156,9 +160,16 @@ export function toDefinitions(drafts: DraftParameter[]): RunParameter[] {
     if (d.help.trim()) p.help = d.help.trim();
     if (d.type === 'choice') p.choices = parseChoices(d.choicesText);
     if (d.required) p.required = true;
+    if (d.type === 'text' && d.raw) p.raw = true;
     const text = d.defaultText.trim();
     if (d.type === 'bool') p.default = d.defaultBool;
     else if (text) p.default = d.type === 'number' ? Number(text) : text;
     return p;
   });
 }
+
+/** What "raw" means, for the editor. A text value with a character the shell
+ *  acts on (; | & $ and the like) is not put into a command unless this is on. */
+export const RAW_HELP = 'A text value with characters a shell acts on, such as ; | & or $, is refused where a '
+  + 'command uses it, so it cannot run as a command of its own. Turn this on only for a command written to '
+  + 'take anything. Scripts can always read the value from RUNRAIL_PARAM_<NAME> instead.';
