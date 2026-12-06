@@ -968,7 +968,7 @@ function AddVariable({ rows, places, onSaved }: { rows: VariableRow[]; places: P
       </label>
       <label className="field vars-add-value" htmlFor="new-variable-value"><span>Value</span>
         <ValueInput id="new-variable-value" value={value} onChange={setValue} secret={secret}
-                    placeholder={secret ? 'Shown only while you type it' : '/srv/data'} />
+                    placeholder={secret ? 'Hidden once saved' : '/srv/data'} />
       </label>
       <label className="field vars-add-note"><span>Note <em>optional</em></span>
         <input value={note} placeholder="What it is for" onChange={e => setNote(e.target.value)} />
