@@ -1625,6 +1625,26 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
   font-variant-numeric: tabular-nums; color: var(--text-1); white-space: nowrap;
 }
 .wallboard-clock small { font-size: 0.34em; font-weight: 500; letter-spacing: -0.02em; color: var(--text-3); }
+/* The digits' tight tracking pulled the seconds into the last minute digit. */
+.wallboard-clock small:first-of-type { margin-left: 0.28em; }
+/* One column count for the whole board: the waiting cards, the services
+   and the workflow tiles all sit on the same vertical lines, so no row
+   ends with a card on its own under a grid of a different width. The steps
+   match where a 380px tile used to fit one more. */
+.wallboard { --wb-cols: 1; }
+@media (min-width: 860px)  { .wallboard { --wb-cols: 2; } }
+@media (min-width: 1240px) { .wallboard { --wb-cols: 3; } }
+@media (min-width: 1660px) { .wallboard { --wb-cols: 4; } }
+@media (min-width: 2060px) { .wallboard { --wb-cols: 5; } }
+.wallboard-grid, .wallboard-strip { display: grid; grid-template-columns: repeat(var(--wb-cols), minmax(0, 1fr)); gap: 22px; }
+.wb-service-grid { grid-template-columns: repeat(var(--wb-cols), minmax(0, 1fr)); gap: 12px 22px; }
+/* Below two tile columns the compact service cards still pair up, until a
+   phone. */
+@media (min-width: 561px) and (max-width: 859px) { .wb-service-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* In a grid cell the card is as wide as its column, so its body gives way
+   (the line ellipsised) instead of holding a 300px floor. */
+.wallboard-strip .wallboard-live-body { flex: 1; min-width: 0; max-width: none; }
+.wallboard-strip .wallboard-live-card small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wallboard .board { --lane-h: 46px; --name-w: 280px; }
 .wallboard .lane-name a { font-size: 15.5px; }
 .wallboard .board-title h2 { font-size: 22px; }
