@@ -243,6 +243,8 @@ curl -X POST http://127.0.0.1:8080/api/workflows/12/run \
 
 A token is shown once, when it is made, and RunRail keeps only a digest of it. The Access list shows when each was last used, and revoking one takes effect at once.
 
+![Access: tokens with a scope, an expiry and when each was last used](https://raw.githubusercontent.com/rutr-labs/runrail/main/docs/img/13-access.webp)
+
 The CLI needs no token. It works on the data folder directly, and whoever can read that folder already has everything in it.
 
 **On a server other people open**, serve HTTPS, so tokens are not readable on the network. Either give RunRail a certificate:
@@ -258,6 +260,8 @@ In Docker, get the link with `docker compose exec runrail runrail token`.
 ## Change log
 
 RunRail keeps a record of who changed what: Settings → Change log, and a History panel on each workflow's page. An entry says who made the change (you, or the token's name), when, and each field as it was and as it is now, so "who changed this command, and what was it before" has an answer.
+
+![The change log in Settings](https://raw.githubusercontent.com/rutr-labs/runrail/main/docs/img/14-change-log.webp)
 
 It covers workflows, tasks, services, environments and projects; variables and secrets; settings; tokens made and revoked; approvals and rejections with their note; pausing and resuming; a YAML file applied or a backup restored; and sign-in attempts that failed. Changes made with the `runrail` command are recorded under the OS account that ran it. Each run started by hand also says who started it.
 

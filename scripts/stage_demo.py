@@ -1,12 +1,16 @@
 """Stage the README's run-form, what-changed and variables scenes in a demo home.
 
-    python scripts/stage_demo.py http://127.0.0.1:8795 /tmp/rr-orders-repo
+    RUNRAIL_DEMO_TOKEN=$(RUNRAIL_HOME=/tmp/rr-demo runrail token --plain) \
+      python scripts/stage_demo.py http://127.0.0.1:8795 /tmp/rr-orders-repo
 
 Against a running `runrail serve` on a seeded demo home (see capture_demo.mjs):
 makes a small git repository with an orders pipeline, an `orders_daily`
 workflow with a run form, runs it once successfully, changes the code (one
-commit, one uncommitted edit) so the second run fails, and adds a few
-variables and secrets. The values are placeholders.
+commit, one uncommitted edit) so the second run fails, adds a few variables
+and secrets (one of them limited to the orders workflow), and makes two
+named tokens for the Access list. The values are placeholders.
+
+RunRail asks for sign-in: the owner's token comes from RUNRAIL_DEMO_TOKEN.
 """
 import json
 import os
@@ -16,11 +20,13 @@ import time
 import urllib.request
 
 base, root = sys.argv[1], sys.argv[2]
+token = os.environ.get("RUNRAIL_DEMO_TOKEN", "").strip()
 
 def api(method, path, body=None):
     req = urllib.request.Request(base + "/api" + path, method=method,
                                  data=json.dumps(body).encode() if body is not None else None,
-                                 headers={"content-type": "application/json"})
+                                 headers={"content-type": "application/json",
+                                          **({"authorization": f"Bearer {token}"} if token else {})})
     with urllib.request.urlopen(req) as r:
         return json.loads(r.read() or "null")
 
@@ -75,11 +81,17 @@ git("-c", "user.name=demo", "-c", "user.email=demo@example.com", "commit", "-qam
 write("etl/config.yml", "batch_size: 10000\n")  # left uncommitted
 print("bad", run_and_wait())
 
-for name, value, secret, desc in [
-    ("WAREHOUSE_HOST", "warehouse.internal:5432", False, "The reporting database"),
-    ("EXPORT_FOLDER", "/srv/exports", False, "Where reports are written"),
-    ("WAREHOUSE_PASSWORD", "demo-not-a-real-password", True, "Read-only reporting user"),
-    ("SLACK_BOT_TOKEN", "demo-token-0000", True, "Posts the morning summary"),
+everything = {"everything": True}
+only_orders = {"everything": False, "workflows": [flow["id"]]}
+for name, value, secret, desc, where in [
+    ("WAREHOUSE_HOST", "warehouse.internal:5432", False, "The reporting database", everything),
+    ("EXPORT_FOLDER", "/srv/exports", False, "Where reports are written", everything),
+    ("WAREHOUSE_PASSWORD", "demo-not-a-real-password", True, "Read-only reporting user", only_orders),
+    ("SLACK_BOT_TOKEN", "demo-token-0000", True, "Posts the morning summary", everything),
 ]:
-    api("POST", "/variables", {"name": name, "value": value, "secret": secret, "description": desc})
+    api("POST", "/variables", {"name": name, "value": value, "secret": secret, "description": desc,
+                               "available_to": where})
+# The Access list: one token that can start runs, one that can only look.
+for name, scope, days in [("Deploy script", "run", 90), ("Office display", "read", None)]:
+    api("POST", "/access/tokens", {"name": name, "scope": scope, "expires_in_days": days})
 print("staged", flow["id"])
