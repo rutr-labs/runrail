@@ -1568,6 +1568,7 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
   overflow: hidden;
   animation: peek-in 0.34s var(--ease-out) both;
 }
+.peek:focus { outline: none; }
 @keyframes peek-in { from { opacity: 0; transform: translateX(36px); } }
 .peek-shade.closing { animation: fade-out 0.18s var(--ease-swift) both; }
 .peek-shade.closing .peek { animation: peek-out 0.18s var(--ease-swift) both; }

@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, RefreshCw, X } from 'lucide-react';
@@ -8,7 +8,7 @@ import { useNow } from '../hooks';
 import { useDataPoll, useLiveEvents } from '../live';
 import { groupAttempts } from '../attempts';
 import type { Run, TaskRun, Workflow } from '../types';
-import { Button, StatusBadge } from './ui';
+import { Button, StatusBadge, useDialogFocus } from './ui';
 import { useToast } from './toast';
 import { useCan } from '../auth';
 
@@ -76,6 +76,8 @@ function RunPeek({ runId, onClose }: { runId: number; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const { toast } = useToast();
   const live = Boolean(run && LIVE(run.status));
+  const sheet = useRef<HTMLElement>(null);
+  useDialogFocus(sheet, 'peek-close');
   const now = useNow(live);
 
   const load = () => {
@@ -141,7 +143,8 @@ function RunPeek({ runId, onClose }: { runId: number; onClose: () => void }) {
   const name = flow?.name ?? (run ? `Workflow ${run.workflow_id}` : '');
   return createPortal(
     <div className={`peek-shade${closing ? ' closing' : ''}`} onMouseDown={e => e.target === e.currentTarget && close()}>
-      <aside className={`peek${run ? ` is-${run.status}` : ''}`} role="dialog" aria-label={`Run ${runId}`}>
+      <aside ref={sheet} className={`peek${run ? ` is-${run.status}` : ''}`} role="dialog" aria-modal="true"
+             aria-label={`Run ${runId}`} tabIndex={-1}>
         <header className="peek-head">
           <p className="hero-eyebrow">
             Run #{runId}{run && <><i>·</i>{run.trigger_type}<i>·</i>{formatDate(run.created_at)}</>}

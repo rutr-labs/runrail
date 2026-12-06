@@ -1,4 +1,4 @@
-import { createContext, CSSProperties, ReactNode, useContext, useEffect, useId, useRef, useState } from 'react';
+import { createContext, CSSProperties, ReactNode, RefObject, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { attachComet, CometKind } from '../comet';
 import {
@@ -198,31 +198,19 @@ function focusable(root: HTMLElement): HTMLElement[] {
     !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0);
 }
 
-export function Modal({
-  title, subtitle, onClose, children, wide
-}: { title: string; subtitle?: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  const [closing, setClosing] = useState(false);
-  const closingRef = useRef(false);
-  // Exit must outlive the .closing exit animation (160ms in style.css)
-  // before the caller unmounts us; the ref guards against double-fire.
-  const close = () => {
-    if (closingRef.current) return;
-    closingRef.current = true;
-    setClosing(true);
-    setTimeout(onClose, 160);
-  };
-  const box = useRef<HTMLElement>(null);
-  const titleId = useId();
-  // Keyboard focus moves into the dialog when it opens, stays inside it
-  // while it is open (Tab wraps at both ends), and goes back to whatever
-  // opened it when it closes. Without this, Tab walked the page behind.
+/** Keyboard focus for a dialog: it moves in when the dialog opens, stays
+ *  inside while it is open (Tab wraps at both ends), and goes back to
+ *  whatever opened it when it closes. Without this, Tab walked the page
+ *  behind. `closeClass` is the close button's class, which is skipped when
+ *  choosing where focus starts. */
+export function useDialogFocus(box: RefObject<HTMLElement | null>, closeClass: string) {
   // Read while rendering, before the dialog exists: by the time an effect
   // runs, a field with autoFocus inside it has already taken focus.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   useEffect(() => {
     const node = box.current;
     if (node && !node.contains(document.activeElement)) {
-      (focusable(node).find(el => !el.classList.contains('modal-close')) ?? node).focus();
+      (focusable(node).find(el => !el.classList.contains(closeClass)) ?? node).focus();
     }
     const onTab = (e: KeyboardEvent) => {
       if (e.key !== 'Tab' || !node) return;
@@ -243,7 +231,26 @@ export function Modal({
       document.removeEventListener('keydown', onTab);
       if (opener && document.contains(opener)) opener.focus();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+}
+
+export function Modal({
+  title, subtitle, onClose, children, wide
+}: { title: string; subtitle?: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  // Exit must outlive the .closing exit animation (160ms in style.css)
+  // before the caller unmounts us; the ref guards against double-fire.
+  const close = () => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    setClosing(true);
+    setTimeout(onClose, 160);
+  };
+  const box = useRef<HTMLElement>(null);
+  const titleId = useId();
+  useDialogFocus(box, 'modal-close');
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.isComposing) return;
