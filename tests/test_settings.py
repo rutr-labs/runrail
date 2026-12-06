@@ -333,9 +333,12 @@ def test_a_target_apprise_rejects_is_refused_at_save(client, monkeypatch):
     module = types.ModuleType("apprise")
     module.Apprise = FakeApprise
     monkeypatch.setitem(sys.modules, "apprise", module)
-    refused = client.put("/api/settings", json={"notify_webhook_url": "nonsense://x"})
+    # An allowed service, so the check reaches Apprise; the token it would
+    # have quoted is not repeated back.
+    refused = client.put("/api/settings", json={"notify_webhook_url": "discord://1234/s3cr3t-token"})
     assert refused.status_code == 422
     assert "Unsupported URL" in refused.json()["detail"]
+    assert "s3cr3t-token" not in refused.json()["detail"]
 
 
 def test_workflow_targets_are_checked_on_save(client):

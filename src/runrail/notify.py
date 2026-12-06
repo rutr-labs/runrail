@@ -48,6 +48,33 @@ def _is_teams_url(url: str) -> bool:
 #: What a delivery says when the apprise extra is not installed.
 _APPRISE_MISSING = "Apprise is not installed: pip install 'runrail[apprise]'"
 
+#: The Apprise services RunRail sends to unless Settings says otherwise: chat,
+#: push and email services that deliver over the network, and Apprise's own
+#: json:// post. Left out are the ones that act on this machine (desktop
+#: notifications, syslog) and the rarer ones; Settings adds any of them, and
+#: "*" allows every service Apprise knows.
+APPRISE_DEFAULT_SERVICES = (
+    "discord", "slack", "workflows", "workflow", "gchat", "mmost", "mmosts", "rocket",
+    "rockets", "webex", "wxteams", "matrix", "matrixs", "tgram", "telegram", "signal",
+    "signals", "whatsapp", "ntfy", "ntfys", "gotify", "gotifys", "pover", "mailto", "mailtos",
+    "json", "jsons",
+)
+
+
+def apprise_services() -> list[str]:
+    from runrail import runtime_settings as settings
+    return settings.current("apprise_services")
+
+
+def _apprise_allowed(scheme: str) -> bool:
+    allowed = apprise_services()
+    return "*" in allowed or scheme.lower() in allowed
+
+
+def _not_allowed(scheme: str) -> str:
+    return (f"{scheme}:// is not an Apprise service RunRail sends to. A webhook must be an "
+            "http(s) URL; the Apprise services allowed are listed in Settings → Notifications")
+
 
 def _is_apprise_url(url: str) -> bool:
     """Any scheme but http(s) is Apprise's. A bare host has no scheme and stays
@@ -63,6 +90,18 @@ def target_label(url: str) -> str:
     if parts.scheme in ("http", "https"):
         return parts.hostname or ""
     return parts.scheme
+
+
+def _without(url: str, text: str) -> str:
+    """Apprise's messages can quote the URL they were given, and an Apprise
+    URL holds its token in plain sight: say which service, not the rest."""
+    parts = urllib.parse.urlsplit(url)
+    shown = f"{parts.scheme}://…"
+    for piece in sorted({url, url.split("://", 1)[-1], parts.netloc, parts.path.strip("/")}, key=len,
+                        reverse=True):
+        if len(piece) > 3:
+            text = text.replace(piece, shown if piece == url else "…")
+    return text
 
 
 def _apprise_logs() -> tuple[list[str], logging.Handler]:
@@ -95,9 +134,11 @@ def check_target(value: object) -> str | None:
     if parts.scheme in ("http", "https"):
         if not parts.hostname:
             raise ValueError("must be an http(s) URL with a host")
-        return value.rstrip("/")
+        return value
     if not parts.scheme or "://" not in value:
-        raise ValueError("must be an http(s) URL or an Apprise URL such as discord://…")
+        raise ValueError("must be an http(s) URL with a host, or an Apprise URL such as discord://…")
+    if not _apprise_allowed(parts.scheme):
+        raise ValueError(_not_allowed(parts.scheme))
     try:
         import apprise
     except ImportError:
@@ -106,7 +147,7 @@ def check_target(value: object) -> str | None:
     try:
         if apprise.Apprise().add(value):
             return value
-        raise ValueError(records[-1] if records else "Apprise does not recognise this URL")
+        raise ValueError(_without(value, records[-1]) if records else "Apprise does not recognise this URL")
     finally:
         logging.getLogger("apprise").removeHandler(handler)
 
@@ -167,7 +208,13 @@ def _deliver_apprise(url: str, text: str) -> str | None:
 def deliver(url: str, text: str, **fields) -> str | None:
     """POST one message now; return None on success or the error as text."""
     if _is_apprise_url(url):
-        return _deliver_apprise(url, text)
+        # Checked again here, not only on save: a stored address, or one read
+        # from a secret, may name a service that is not allowed (file://).
+        scheme = urllib.parse.urlsplit(url).scheme
+        if not _apprise_allowed(scheme):
+            return f"Not sent: {_not_allowed(scheme)}"
+        error = _deliver_apprise(url, text)
+        return _without(url, error) if error else None
     # Only http(s). urllib would otherwise open a file:// URL saved before
     # webhook URLs were checked, and report back whether the file exists.
     if urllib.parse.urlsplit(url).scheme not in ("http", "https"):

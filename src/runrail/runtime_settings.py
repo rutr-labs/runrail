@@ -69,7 +69,34 @@ def _optional_url(value: Any) -> str | None:
     if isinstance(value, str) and _SECRET_REFERENCE.search(value):
         return value.strip()
     from runrail.notify import check_target
-    return check_target(value)
+    checked = check_target(value)
+    # A webhook is kept without a trailing slash, as it always was here.
+    return checked.rstrip("/") if checked and checked.startswith(("http://", "https://")) else checked
+
+
+#: Kept in step with runrail.notify.APPRISE_DEFAULT_SERVICES (a test checks).
+_APPRISE_DEFAULT = (
+    "discord", "slack", "workflows", "workflow", "gchat", "mmost", "mmosts", "rocket",
+    "rockets", "webex", "wxteams", "matrix", "matrixs", "tgram", "telegram", "signal",
+    "signals", "whatsapp", "ntfy", "ntfys", "gotify", "gotifys", "pover", "mailto", "mailtos",
+    "json", "jsons",
+)
+
+
+def _services(value: Any) -> list[str]:
+    """Apprise service names (discord, tgram, mailto…), from a list or from text
+    split on commas and spaces; "*" allows every one."""
+    if value in (None, ""):
+        return []
+    if isinstance(value, str):
+        value = [part for part in re.split(r"[,\s]+", value) if part]
+    if not isinstance(value, list) or not all(isinstance(name, str) for name in value):
+        raise ValueError("must be a list of Apprise service names, such as discord or tgram")
+    names = list(dict.fromkeys(name.strip().lower().removesuffix("://") for name in value if name.strip()))
+    for name in names:
+        if name != "*" and not re.fullmatch(r"[a-z][a-z0-9+.-]*", name):
+            raise ValueError(f"{name!r} is not an Apprise service name")
+    return names
 
 
 def _optional_days(value: Any) -> int | None:
@@ -163,6 +190,12 @@ DEFINITIONS: tuple[Definition, ...] = (
                "Where alerts go unless a workflow or service names its own. Slack and "
                "Teams incoming webhooks work as they are; any Apprise URL (discord://, "
                "pover://, mailto://…) needs the apprise extra."),
+    Definition("apprise_services", "apprise_services", list(_APPRISE_DEFAULT), _services, "Apprise services",
+               "Which Apprise services an alert address may use, by the name before :// "
+               "(discord, tgram, mailto…). \"*\" allows every one. Services that act on "
+               "this machine, such as desktop notifications and syslog, are left out unless "
+               "you add them.",
+               from_env=_services),
     Definition("notify_events", None, list(EVENT_KINDS), _events, "Events to send",
                "Kinds of alert that reach the webhook. Everything still shows in Activity."),
     Definition("quiet_hours", None, None, _quiet_hours, "Quiet hours",
