@@ -17,7 +17,7 @@ import { FilePicker } from './components/FilePicker';
 import { RunHeatmap } from './components/Heatmap';
 import { cronLabel, nextCronOccurrence } from './cron';
 import { ScheduleBuilder } from './components/ScheduleBuilder';
-import { Button, CancelButton, StatusBadge, CountUp, EmptyState, Modal, PageHeader, TaskTypeBadge, SkeletonCard, LoadingBar, CometCanvas } from './components/ui';
+import { Breakable, Button, CancelButton, StatusBadge, CountUp, EmptyState, Modal, PageHeader, TaskTypeBadge, SkeletonCard, LoadingBar, CometCanvas } from './components/ui';
 import { Board } from './components/Board';
 import { untilLabel } from './pulseRail';
 import { countdown, laneState, upcomingFires } from './board';
@@ -3298,7 +3298,7 @@ function WorkflowDetail() {
           Workflow<i>·</i>{startsLabel(w, new Map((chainInfo?.after ?? []).map(u => [u.id, u.name])), 'On demand')}
           {w.project_id && <><i>·</i>{projectName}</>}
         </p>
-        <h1 style={{ viewTransitionName: `wf-${w.id}` } as React.CSSProperties}>{w.name}</h1>
+        <h1 style={{ viewTransitionName: `wf-${w.id}` } as React.CSSProperties}><Breakable text={w.name} /></h1>
         {/* Where the workflow stands, in a sentence. */}
         <p className="hero-status"><i aria-hidden="true" />{standing.line}</p>
         {w.description && <p className="hero-desc">{w.description}</p>}

@@ -8,7 +8,7 @@ import { useNow } from '../hooks';
 import { useDataPoll, useLiveEvents } from '../live';
 import { groupAttempts } from '../attempts';
 import type { Run, TaskRun, Workflow } from '../types';
-import { Button, StatusBadge, useDialogFocus } from './ui';
+import { Breakable, Button, StatusBadge, useDialogFocus } from './ui';
 import { useToast } from './toast';
 import { useCan } from '../auth';
 
@@ -152,7 +152,7 @@ function RunPeek({ runId, onClose }: { runId: number; onClose: () => void }) {
           <button type="button" className="peek-close" onClick={close} aria-label="Close"><X size={16} /></button>
           {run ? (
             <>
-              <h2><Link to={`/workflows/${run.workflow_id}`} title={name}>{name}</Link></h2>
+              <h2><Link to={`/workflows/${run.workflow_id}`} title={name}><Breakable text={name} /></Link></h2>
               <p className="hero-status"><i aria-hidden="true" />{sentence(run, now)}</p>
               <div className="peek-actions">
                 {/* A run waiting on a person: the next step is the decision, and

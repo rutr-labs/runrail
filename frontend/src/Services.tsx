@@ -11,7 +11,7 @@ import { rrws } from './ws';
 import { useNow, useVisibleInterval } from './hooks';
 import { useDataPoll } from './live';
 import { formatBytes, formatDuration, timeAgo, viewerZone } from './format';
-import { Button, CancelButton, EmptyState, Modal, PageHeader, StatusBadge } from './components/ui';
+import { Breakable, Button, CancelButton, EmptyState, Modal, PageHeader, StatusBadge } from './components/ui';
 import { useToast } from './components/toast';
 import { FilePicker } from './components/FilePicker';
 import { zoneOptions } from './components/ScheduleBuilder';
@@ -378,7 +378,7 @@ export function ServiceDetail() {
           Service<i>·</i>{MODE_LABEL[s.start_mode]}
           {s.lock_resource && <><i>·</i>{s.lock_mode === 'exclusive' ? 'alone on' : 'shares'} {s.lock_resource}</>}
         </p>
-        <h1>{s.name}</h1>
+        <h1><Breakable text={s.name} /></h1>
         {/* What the supervisor last decided, as the page's verdict. */}
         <p className="hero-status"><i aria-hidden="true" />{line.text || STATE_WORD[s.state] || s.state}</p>
         {s.description && <p className="hero-desc">{s.description}</p>}

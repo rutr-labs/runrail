@@ -1,4 +1,4 @@
-import { createContext, CSSProperties, ReactNode, RefObject, useContext, useEffect, useId, useRef, useState } from 'react';
+import { createContext, CSSProperties, Fragment, ReactNode, RefObject, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { attachComet, CometKind } from '../comet';
 import {
@@ -6,6 +6,13 @@ import {
   MinusCircle, AlertCircle, AlertTriangle, X, ShieldAlert, ShieldCheck, CircleSlash
 } from 'lucide-react';
 import clsx from 'clsx';
+
+/** A name that may wrap after `_`, `.`, `-` or `/`. A long snake_case name
+ *  in a big heading otherwise broke wherever the line ran out, mid-word. */
+export function Breakable({ text }: { text: string }) {
+  const parts = text.split(/(?<=[_./-])/);
+  return <>{parts.map((part, i) => <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>)}</>;
+}
 
 /* ─── Animated counter ───────────────────────────────── */
 const REDUCED_MOTION = typeof window !== 'undefined'
