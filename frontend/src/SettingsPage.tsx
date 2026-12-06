@@ -99,8 +99,11 @@ export function SettingsPage() {
   // settings announce themselves.
   useLive(['run_created', 'run_updated', 'service_updated', 'system_updated'], () => loadStatus(), { fallbackMs: STATUS_POLL_MS });
   // Storage sizes arrive from a background measurement; while one is
-  // running, ask again sooner so the bar fills in.
-  useVisibleInterval(status != null && (status.storage.measuring || status.retention.cleanup.running),
+  // running, or the first has not reported yet, ask again sooner so the bar
+  // fills in. Right after the server starts there are no sizes and nothing
+  // measuring yet, and the tile used to say "Measuring…" until a reload.
+  useVisibleInterval(status != null && (status.storage.measuring || storageSegments(status.storage) == null
+                                        || status.retention.cleanup.running),
                      () => loadStatus(), MEASURING_POLL_MS);
 
   // A save changes what the worker does next; the tiles should agree.
