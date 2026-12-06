@@ -1427,9 +1427,9 @@ function BackupSection({ home }: { home: string | null }) {
           <div className="backup-card-body">
             <strong>Download a backup</strong>
             <ul className="backup-contents">
-              <li><Check size={12} /> Workflows, services, projects and environments</li>
-              <li><Check size={12} /> A consistent snapshot of the database, secrets encrypted</li>
-              <li className="is-out"><Minus size={12} /> Logs and artifacts — copy {home ? <PathChip path={home} what="home folder" /> : 'the home folder'} for those</li>
+              <li><Check size={12} /><span>Workflows, services, projects and environments</span></li>
+              <li><Check size={12} /><span>A consistent snapshot of the database, secrets encrypted</span></li>
+              <li className="is-out"><Minus size={12} /><span>Logs and artifacts — copy {home ? <PathChip path={home} what="home folder" /> : 'the home folder'} for those</span></li>
             </ul>
             <label className="backup-key-option">
               <input type="checkbox" checked={withKey} onChange={e => setWithKey(e.target.checked)} />

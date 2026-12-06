@@ -4150,8 +4150,11 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .backup-card-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; align-items: flex-start; }
 .backup-card-body > strong { font-size: 14px; color: var(--text-1); }
 .backup-contents { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--text-2); }
-.backup-contents li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.backup-contents li > svg { color: var(--success); flex-shrink: 0; }
+/* The mark keeps to the first line and the words wrap beside it. */
+.backup-contents li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.6; }
+.backup-contents li > svg { color: var(--success); flex-shrink: 0; margin-top: 4px; }
+.backup-contents li > span { min-width: 0; }
+.backup-contents .path-chip { margin: 0 2px; }
 .backup-contents li.is-out { color: var(--text-3); }
 .backup-contents li.is-out > svg { color: var(--text-3); }
 .restore-pane { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
