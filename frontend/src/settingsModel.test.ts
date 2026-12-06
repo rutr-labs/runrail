@@ -10,6 +10,7 @@ import {
   EVERYTHING, NOWHERE, availableLine, parseNames, receivedLine, referredLine, type Places,
   chosenPlaces, filterPlaces, placeCount,
   type RetentionPreview, type SecretsKey, type Setting,
+  parseServices,
 } from './settingsModel';
 
 /* ─── Settings page model ──────────────────────────────────
@@ -353,5 +354,12 @@ describe('variables', () => {
   test('pass-through names are split on commas and spaces', () => {
     expect(parseNames(' HTTPS_PROXY, SSL_CERT_FILE\nHTTPS_PROXY ')).toEqual(['HTTPS_PROXY', 'SSL_CERT_FILE']);
     expect(parseNames('')).toEqual([]);
+  });
+});
+
+describe('parseServices', () => {
+  test('reads names however they are typed', () => {
+    expect(parseServices('Discord, tgram://  ntfy,discord')).toEqual(['discord', 'tgram', 'ntfy']);
+    expect(parseServices('')).toEqual([]);
   });
 });

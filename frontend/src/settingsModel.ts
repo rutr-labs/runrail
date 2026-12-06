@@ -24,6 +24,7 @@ export interface SettingValues {
   code_tracking: CodeTracking;
   clean_task_env: boolean;
   task_env_pass_through: string[];
+  apprise_services: string[];
   paused: boolean;
 }
 
@@ -522,3 +523,7 @@ export function keyLine(key: SecretsKey): string {
   }
   return 'A key is made in the home folder when the first secret is saved.';
 }
+
+/** Apprise service names as typed: "discord, tgram://  ntfy" → ["discord", "tgram", "ntfy"]. */
+export const parseServices = (text: string): string[] =>
+  [...new Set(text.split(/[,\s]+/).map(name => name.trim().toLowerCase().replace(/:\/\/$/, '')).filter(Boolean))];
