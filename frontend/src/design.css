@@ -1013,6 +1013,12 @@ a.tick:hover { transform: scaleY(1.3); }
 .facts dd { min-width: 0; font-size: 13px; font-weight: 550; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .facts dd a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .facts-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+/* A value that is all of its parts (a service's CPU · cores · memory) wraps
+   onto a second line instead of losing its end. */
+.facts dd.facts-wrap { overflow: visible; white-space: normal; text-wrap: balance; }
+/* One fact of a wrapping status line: it moves to the next line whole, and
+   only breaks inside itself if it is longer than the line. */
+.line-part { display: inline-block; max-width: 100%; }
 .facts-extra { padding: 16px 22px 20px; border-top: 1px solid var(--hairline); }
 .facts-extra h3 { font-size: 13px; font-weight: 600; }
 .facts-extra p { margin-top: 2px; font-size: 12px; color: var(--text-3); }
@@ -1317,7 +1323,9 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
 .sw-ident h3 a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sw-ident h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .sw-ident h3 .status-badge { flex: none; }
-.sw-ident .service-line { margin-top: 3px; min-height: 0; font-size: 12.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Wraps rather than ellipsising: the status line ends in the numbers
+   (CPU, memory) that are the reason to read it. */
+.sw-ident .service-line { margin-top: 3px; min-height: 0; font-size: 12.5px; color: var(--text-3); overflow-wrap: break-word; }
 .sw-ident .service-chips { margin-top: 8px; }
 .service-card.is-ok .lane-signal { --sig: var(--success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 20%, transparent); }
 
