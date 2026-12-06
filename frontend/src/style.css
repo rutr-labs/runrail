@@ -582,9 +582,13 @@ main {
 .modal-close:hover { background: var(--bg-hover); color: var(--text-1); }
 .modal-body { padding: 20px 22px; }
 .modal-actions {
-  display: flex; align-items: center; justify-content: flex-end;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
   gap: 8px; padding: 16px 22px; border-top: 1px solid var(--border);
 }
+/* Most dialogs end their form with the footer, inside .modal-body's own
+   padding. It reaches back out to the dialog's edges, so its rule spans the
+   dialog like the header's and its buttons line up with the fields. */
+.modal-body > .modal-actions { margin: 0 -22px -20px; padding-bottom: 20px; }
 .modal-foot {
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; padding: 14px 20px; border-top: 1px solid var(--border);
