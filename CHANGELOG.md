@@ -141,6 +141,14 @@ service, as before. A third migration adds columns to three tables.
   environment, as was already true of `RUNRAIL_SECRETS_KEY`.
 
 ### Fixed
+- **A wrong token never blocks a right one.** After ten wrong tokens from
+  one address, RunRail turned away every sign-in from it for five minutes,
+  right ones included. Behind a reverse proxy everyone arrives from the
+  proxy's address, so one person's typos signed everyone else out. Now only
+  further wrong tokens wait.
+- **The change log records a run of wrong tokens as one event.** It wrote a
+  row per attempt; it now writes one when an address first gets it wrong and
+  one if it reaches the limit.
 - **Popups keep the keyboard.** A dialog is now announced as one to screen
   readers, takes focus when it opens, keeps Tab inside it, and gives focus
   back to the button that opened it.
