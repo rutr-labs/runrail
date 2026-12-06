@@ -1684,7 +1684,10 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
    Ruled rows, one per change: who, what, when. A row with detail opens to
    each field as it was and as it is. Shared by Settings and a workflow's
    History. */
-.change-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
+/* Two rows of three: in one row of six the settings column left each filter
+   too narrow to show "Everything" or a whole date. */
+.change-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.change-filters > .btn { justify-self: start; }
 @media (max-width: 900px) { .change-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (max-width: 520px) { .change-filters { grid-template-columns: minmax(0, 1fr); } }
 .change-list { list-style: none; margin: 14px 0 0; padding: 0; }
