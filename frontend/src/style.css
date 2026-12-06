@@ -4424,8 +4424,10 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .changes .panel-head h2 { display: inline-flex; align-items: center; gap: 8px; }
 .changes .panel-head p a { color: var(--accent); }
 .changes-pick { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-3); }
+.changes-pick span { white-space: nowrap; }
+/* min-width: 0, or the longest option sets the width and pushes it out of the card. */
 .changes-pick select {
-  height: 32px; max-width: 260px; font-size: 12.5px; padding: 0 10px; border-radius: var(--r-sm);
+  height: 32px; min-width: 0; max-width: 260px; font-size: 12.5px; padding: 0 10px; border-radius: var(--r-sm);
   color: var(--text-1); background: var(--bg-input); border: 1px solid var(--border-strong);
 }
 .changes-pick select:focus { outline: none; border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--accent-glow); }
