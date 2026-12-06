@@ -1393,8 +1393,13 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
   padding-block: 16px 12px; border-top: 0;
   font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-3);
 }
-.list--projects .list-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 150px auto; }
-.list--envs .list-row { grid-template-columns: 7px minmax(0, 1fr) 110px 90px 100px auto; }
+/* Projects and environments carry a header row, and each row is its own
+   grid: with an "auto" actions column the header, whose last cell is empty,
+   shared its width out differently from the rows and every heading sat off
+   its values. The actions column is a fixed width instead, the same for all. */
+.list--projects .list-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 150px var(--list-actions); }
+.list--envs .list-row { grid-template-columns: 7px minmax(0, 1fr) 110px 90px 100px var(--list-actions); }
+.list--projects, .list--envs { --list-actions: 120px; }
 .list--artifacts .list-row { grid-template-columns: 34px minmax(0, 1fr) 96px 86px auto; }
 .list-main { min-width: 0; }
 .list-main h3 { font-size: 14.5px; font-weight: 600; letter-spacing: -0.012em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
