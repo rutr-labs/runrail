@@ -93,20 +93,19 @@ describe('formatDuration', () => {
     expect(formatDuration(86_400)).toBe('24h 0m');
   });
 
+  test('rounding carries into the next unit', () => {
+    // These used to print '10.0s', '60s', '1m 60s' and '59m 60s': the
+    // threshold was checked on the raw seconds and the digits rounded after.
+    expect(formatDuration(9.96)).toBe('10s');
+    expect(formatDuration(59.6)).toBe('1m 0s');
+    expect(formatDuration(119.6)).toBe('2m 0s');
+    expect(formatDuration(3599.6)).toBe('1h 0m');
+  });
+
   test('null is an em dash, and zero is not null', () => {
     expect(formatDuration(null)).toBe('—');
     expect(formatDuration(undefined)).toBe('—');
     expect(formatDuration(0)).toBe('<1s');
-  });
-
-  test('rounding at a boundary can print a full unit of the smaller one', () => {
-    // Characterising, not endorsing. Each threshold is compared against the raw
-    // seconds while the digits come from a rounded value, so the two disagree
-    // in the last fraction before a boundary. Cosmetic, and only ever for a
-    // duration within a second of the boundary.
-    expect(formatDuration(59.6)).toBe('60s');       // one tick short of '1m 0s'
-    expect(formatDuration(3599.6)).toBe('59m 60s'); // one tick short of '1h 0m'
-    expect(formatDuration(9.96)).toBe('10.0s');     // one tick short of '10s'
   });
 });
 
