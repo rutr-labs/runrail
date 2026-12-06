@@ -66,8 +66,11 @@ def shown_address(value: str | None) -> str | None:
         return value
     if variables.REFERENCE.fullmatch(value.strip()):
         return value  # only the secret's name, which is not the address
-    host = urlsplit(value).hostname
-    return f"{urlsplit(value).scheme}://{host}/…" if host else HIDDEN
+    parts = urlsplit(value)
+    if parts.scheme not in ("http", "https"):
+        # An Apprise URL keeps its token where a webhook keeps its host.
+        return f"{parts.scheme}://…" if parts.scheme and "://" in value else HIDDEN
+    return f"{parts.scheme}://{parts.hostname}/…" if parts.hostname else HIDDEN
 
 
 def shown_values(values: dict[str, Any] | None) -> dict[str, Any] | None:

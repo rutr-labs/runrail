@@ -30,10 +30,11 @@ export function looksLikeCredential(name: string, value: string): boolean {
   return CREDENTIAL_NAME.test(name) || URL_WITH_PASSWORD.test(value);
 }
 
-/** A webhook address is a credential whatever it is called: whoever has it can post. */
+/** A webhook address is a credential whatever it is called: whoever has it can
+ *  post. So is an Apprise URL (discord://, tgram://…), which carries its token. */
 export function webhookIsCredential(value: string): boolean {
   const text = value.trim();
-  return /^https?:\/\/\S+$/i.test(text) && !hasSecretReference(text);
+  return /^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(text) && !hasSecretReference(text);
 }
 
 const RESERVED = new Set([

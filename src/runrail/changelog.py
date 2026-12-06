@@ -192,6 +192,9 @@ def address(value: Any) -> Any:
     if _reference(value):
         return value.strip()
     parts = urlsplit(value)
+    if parts.scheme not in ("http", "https"):
+        # An Apprise URL keeps its token where a webhook keeps its host.
+        return f"{parts.scheme}://…" if parts.scheme and "://" in value else HIDDEN
     return f"{parts.scheme}://{parts.hostname}/…" if parts.hostname else HIDDEN
 
 
