@@ -1,0 +1,31 @@
+# RunRail with a PostgreSQL database beside it, in place of the SQLite file:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build -d
+#
+# Use the same two -f options on every later command (exec, down, logs). If
+# you started RunRail with compose before 0.10, this is the setup you had,
+# and your data is in the postgres-data volume.
+#
+# The password below is only reachable from inside this compose network.
+# Change it here and in RUNRAIL_DB_URL if you publish the database's port.
+services:
+  runrail:
+    environment:
+      RUNRAIL_DB_URL: postgresql+psycopg://runrail:runrail@postgres:5432/runrail
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: runrail
+      POSTGRES_PASSWORD: runrail
+      POSTGRES_DB: runrail
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U runrail"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  postgres-data:
