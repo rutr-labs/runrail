@@ -1743,6 +1743,11 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 /* Mode picker + timezone: the zone names are the long ones. */
 .sched-row-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; }
 .sched-builder .field-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+/* "Manual runs only" has no timezone beside it: the picker takes the row. */
+.sched-row-main > :only-child { grid-column: 1 / -1; }
+@media (max-width: 560px) {
+  .sched-row-main, .sched-builder .field-row { grid-template-columns: minmax(0, 1fr); }
+}
 .sched-days { display: flex; gap: 6px; flex-wrap: wrap; }
 .day-chip {
   font: inherit; font-size: 12px; font-weight: 600;
@@ -4405,17 +4410,25 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .runform-row.has-problem { border-color: var(--warning-border); }
 .runform-row-main { display: grid; gap: 8px; align-items: end; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, 1.2fr) auto; }
 .runform-row-extra { display: grid; gap: 8px; align-items: end; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; }
-@media (max-width: 640px) {
-  .runform-row-main, .runform-row-extra { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .runform-row-actions { justify-content: flex-end; }
-}
 .runform-row-main .field:first-child input { font-family: var(--font-mono); font-size: 12.5px; }
-.runform-row-actions { display: flex; gap: 4px; padding-bottom: 2px; }
+.runform-row-actions { display: flex; gap: 4px; padding-bottom: 3px; }
 .runform-row-actions .icon-button { width: 30px; height: 30px; }
 .runform-row-actions .icon-button:disabled { opacity: .35; cursor: default; }
 .runform-required { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); height: 36px; white-space: nowrap; cursor: pointer; }
 .runform-problem { font-size: 12px; color: var(--warning); }
 .runform-add { align-self: flex-start; }
+/* On a phone the two inner rows dissolve into one grid per parameter: name
+   and type side by side, every other field at full width, and Required
+   sharing the last line with move/remove. */
+@media (max-width: 640px) {
+  .runform-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; }
+  .runform-row-main, .runform-row-extra { display: contents; }
+  .runform-row-main > .field:nth-child(n+3), .runform-row > .field, .runform-row-extra > .field { grid-column: 1 / -1; }
+  .runform-row-actions { order: 2; grid-column: 2; align-self: center; justify-content: flex-end; padding-bottom: 0; }
+  .runform-required { order: 1; grid-column: 1; }
+  .runform-required + .runform-required { order: 3; grid-column: 1 / -1; white-space: normal; height: auto; min-height: 36px; }
+  .runform-problem { order: 4; grid-column: 1 / -1; }
+}
 
 .runform-fields { display: flex; flex-direction: column; gap: 14px; }
 .runform-fields .field > span { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
