@@ -6,6 +6,11 @@ Until 1.0, a version reads as follows. The last number (0.8.**2**) moves for any
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-06
+
+Sign-in and tokens, a change log, secrets limited to where they are needed,
+safer run forms, Apprise alerts, and a published Docker image.
+
 RunRail now asks you to sign in. **After upgrading, open the link that
 `runrail serve` prints** (or run `runrail token` for it); the browser stays
 signed in after that. Scripts that call the API need a token from Settings →
@@ -15,6 +20,12 @@ column.
 Secrets and variables can now be limited to the places that need them. Nothing
 to do on upgrade: everything you have saved stays available to every task and
 service, as before. A third migration adds columns to three tables.
+
+Three more things to check, if they apply to you, each explained under
+Changed below: a run form text value that carries `;`, `|`, quotes and the
+like into a shell command is now refused; Docker Compose now uses SQLite and
+runs as an ordinary user, so an existing compose setup needs one extra file
+and one `chown`; and `.env` is read from the data folder.
 
 ### Added
 - **A published Docker image.** Each release now puts an image at
