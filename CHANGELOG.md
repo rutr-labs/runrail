@@ -141,6 +141,17 @@ service, as before. A third migration adds columns to three tables.
   environment, as was already true of `RUNRAIL_SECRETS_KEY`.
 
 ### Fixed
+- **The interface holds together on a phone, a tablet and a wide screen.**
+  A review at five widths in both themes found and fixed: the service log
+  was hard to read in the light theme; a long token name broke one letter
+  per line on a phone; the change-log filters, a timezone and several
+  status lines were cut off; the approval panel, the Reject confirmation,
+  the Resume and Share dialogs and the run-form editor were cramped on a
+  phone; workflow names on the timetable and timeline were cut to a few
+  letters; the snooze popover was see-through and could run off the screen;
+  list headers and dialog buttons did not line up; heatmaps sat small in
+  wide cards; and wallboard tiles left cards alone on a row. Picking where a
+  secret goes now has a filter once there are many places.
 - **A wrong token never blocks a right one.** After ten wrong tokens from
   one address, RunRail turned away every sign-in from it for five minutes,
   right ones included. Behind a reverse proxy everyone arrives from the
