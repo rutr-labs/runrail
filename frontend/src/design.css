@@ -1642,9 +1642,10 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
    phone. */
 @media (min-width: 561px) and (max-width: 859px) { .wb-service-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* In a grid cell the card is as wide as its column, so its body gives way
-   (the line ellipsised) instead of holding a 300px floor. */
+   instead of holding a 300px floor: the run's line wraps rather than
+   losing how long it has waited. */
 .wallboard-strip .wallboard-live-body { flex: 1; min-width: 0; max-width: none; }
-.wallboard-strip .wallboard-live-card small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wallboard-strip .wallboard-live-card small { display: block; overflow: visible; white-space: normal; }
 .wallboard .board { --lane-h: 46px; --name-w: 280px; }
 .wallboard .lane-name a { font-size: 15.5px; }
 .wallboard .board-title h2 { font-size: 22px; }
