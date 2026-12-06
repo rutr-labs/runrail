@@ -3454,7 +3454,7 @@ function WorkflowDetail() {
       {runs.length > 0 && (
         <div className="panel">
           <div className="panel-head">
-            <div><h2>Recent runs</h2><p>{runs.length} total executions</p></div>
+            <div><h2>Recent runs</h2><p>{runs.length} run{runs.length === 1 ? '' : 's'}</p></div>
             <Link className="panel-link" to="/runs">See all →</Link>
           </div>
           <RunTable runs={runs.slice(0, 8)} flows={[w]} onChanged={load} />
@@ -3560,7 +3560,7 @@ function RunMiniHistory({ runs }: { runs: Run[] }) {
       <div className="panel-head">
         <div>
           <h2>Run history</h2>
-          <p>{runs.length} runs · {stats.success} succeeded · {stats.failed} failed{avg ? ` · typically ${formatDuration(avg)}` : ''}</p>
+          <p>{runs.length} run{runs.length === 1 ? '' : 's'} · {stats.success} succeeded · {stats.failed} failed{avg ? ` · typically ${formatDuration(avg)}` : ''}</p>
         </div>
         <span className="run-spark-key">Height is duration · newest on the right</span>
       </div>

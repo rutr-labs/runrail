@@ -207,7 +207,8 @@ function RunPeek({ runId, onClose }: { runId: number; onClose: () => void }) {
                 {focus.error_message && <p className="peek-error">{focus.error_message}</p>}
                 {tail?.taskRunId === focus.id && tail.text
                   ? <pre className="peek-log">{tail.text}</pre>
-                  : <p className="peek-empty">{tail?.taskRunId === focus.id ? 'It has written nothing yet.' : 'Reading its output…'}</p>}
+                  : <p className="peek-empty">{tail?.taskRunId !== focus.id ? 'Reading its output…'
+                      : focus.status === 'running' ? 'It has written nothing yet.' : 'It wrote nothing.'}</p>}
               </section>
             )}
           </div>
