@@ -3755,9 +3755,18 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .reason--window_closed, .reason--runrail_shutdown { color: var(--text-3); }
 .muted { color: var(--text-3); font-size: 12.5px; }
 
+/* Times and the exit code stay on one line; only the reason may wrap. */
+.service-history td:not(:nth-child(3)) { white-space: nowrap; }
+.service-history th:last-child, .service-history td:last-child { text-align: right; }
+
 @media (max-width: 560px) {
   .window-row { gap: 8px; }
   .service-open { margin-left: 0; }
+  /* Four columns in a phone's panel: the gutters between them give way,
+     the outer edges keep the panel's own inset. */
+  .service-history th, .service-history td { padding-inline: 8px; }
+  .service-history th:first-child, .service-history td:first-child { padding-left: 24px; }
+  .service-history th:last-child, .service-history td:last-child { padding-right: 24px; }
 }
 
 /* ─── Services on the dashboard ─────────────────────────

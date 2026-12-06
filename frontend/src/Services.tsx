@@ -420,7 +420,7 @@ export function ServiceDetail() {
         <div className="panel-head"><div><h2>History</h2><p>Each start, how long it ran, and why it ended</p></div></div>
         {sessions.length === 0 ? <p className="muted panel-pad">It has not run yet.</p> : (
           <div className="table-scroll">
-            <table>
+            <table className="service-history">
               <thead><tr><th>Started</th><th>Ran for</th><th>Ended</th><th>Exit</th></tr></thead>
               <tbody>
                 {sessions.map(x => (
