@@ -300,12 +300,19 @@ def _announce(settings, *, open_browser: bool) -> None:
     url = _local_url(settings)
     _remember_address(settings, url)
     typer.echo(f"RunRail is ready at {url}")
-    if not access.is_loopback(settings.host) and not access.serves_https(settings):
-        typer.secho(
-            f"Warning: RunRail is listening on {settings.host} over plain HTTP, so the sign-in token "
-            "can be read by others on the network. Pass --ssl-certfile and --ssl-keyfile, or put an "
-            "HTTPS proxy in front and set RUNRAIL_PUBLIC_URL to its https:// address.",
-            fg=typer.colors.YELLOW, err=True)
+    if access.on_network(settings) and not access.serves_https(settings):
+        if settings.container:
+            # A container cannot see how its port is published; the address
+            # people were given says other machines use it.
+            warning = (f"Warning: RunRail is reached at {settings.public_url} over plain HTTP, so the "
+                       "sign-in token can be read by others on the network. Put an HTTPS proxy in "
+                       "front and set RUNRAIL_PUBLIC_URL to its https:// address.")
+        else:
+            warning = (f"Warning: RunRail is listening on {settings.host} over plain HTTP, so the sign-in "
+                       "token can be read by others on the network. Pass --ssl-certfile and "
+                       "--ssl-keyfile, or put an HTTPS proxy in front and set RUNRAIL_PUBLIC_URL to "
+                       "its https:// address.")
+        typer.secho(warning, fg=typer.colors.YELLOW, err=True)
     if not settings.sign_in:
         typer.secho("Sign-in is turned off (RUNRAIL_SIGN_IN=false): anything on this machine can use RunRail.",
                     fg=typer.colors.YELLOW, err=True)

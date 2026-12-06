@@ -72,6 +72,10 @@ class Settings(BaseSettings):
     # Pins the Settings page choice when set; the Docker image sets it.
     clean_task_env: bool = False
     task_env_pass_through: str | None = None
+    # Set by the Docker image. Inside a container RunRail always listens on
+    # every address and cannot see how its port is published, so it goes by
+    # public_url to tell whether other machines reach it (runrail.access).
+    container: bool = False
     # What tasks record of their code for run comparisons: auto, files or off.
     # Pins the Settings page choice when set.
     code_tracking: str | None = None
