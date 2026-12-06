@@ -471,9 +471,12 @@ export function ServiceDetail() {
 
 /** A status line in its " · " parts, so that when it wraps it breaks
  *  between facts ("· 432.4 MB") rather than inside one ("6.4 / MB"). */
-function Parts({ text }: { text: string }) {
-  return <>{text.split(' · ').map((part, i) => (
-    <Fragment key={i}>{i > 0 && ' · '}<span className="line-part">{part}</span></Fragment>
+export function Parts({ text }: { text: string }) {
+  const parts = text.split(' · ');
+  // The dot rides at the end of its fact, so a wrapped line ends in "·"
+  // and the next one starts with a fact, never with a stray dot.
+  return <>{parts.map((part, i) => (
+    <Fragment key={i}>{i > 0 && ' '}<span className="line-part">{part}{i < parts.length - 1 && ' ·'}</span></Fragment>
   ))}</>;
 }
 
