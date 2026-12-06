@@ -301,14 +301,15 @@ export function ResumeDialog({ runId, runStatus, workflowId, onClose, onResumed 
             <AlertTriangle size={14} /> {submitError}
           </div>
         )}
+      </div>
 
-        <div className="modal-actions">
-          <CancelButton />
-          <Button onClick={submit} disabled={busy || loading || blocked || !plan}>
-            <SkipForward size={13} />
-            {busy ? 'Resuming…' : rerun.length ? `Resume — run ${rerun.length} task${rerun.length === 1 ? '' : 's'}` : 'Resume run'}
-          </Button>
-        </div>
+      {/* Outside the scrolling body, so the decision is always in reach. */}
+      <div className="modal-actions">
+        <CancelButton />
+        <Button onClick={submit} disabled={busy || loading || blocked || !plan}>
+          <SkipForward size={13} />
+          {busy ? 'Resuming…' : rerun.length ? `Resume — run ${rerun.length} task${rerun.length === 1 ? '' : 's'}` : 'Resume run'}
+        </Button>
       </div>
     </Modal>
   );

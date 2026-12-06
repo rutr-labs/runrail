@@ -2091,6 +2091,10 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
   display: flex; flex-direction: column; gap: 16px;
   max-height: 70vh; overflow-y: auto;
 }
+/* The body scrolls and the head and actions stay put, however short the
+   window. */
+.modal:has(> .resume-body) { display: flex; flex-direction: column; overflow: hidden; }
+.modal:has(> .resume-body) > .resume-body { flex: 0 1 auto; min-height: 0; }
 .resume-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .resume-compare-card {
   padding: 11px 13px; border-radius: var(--r-md);
