@@ -3742,6 +3742,9 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .service-log { margin-bottom: 14px; }
 .service-log-head select { max-width: 100%; }
 .service-log-body { margin: 0; max-height: 420px; min-height: 140px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 0; }
+/* .log-content's ink is made for the dark console; this log sits on the
+   panel itself, so in light it takes the page's own text colour. */
+[data-theme="light"] .service-log-body { color: var(--text-2); }
 .reason { font-size: 12px; font-weight: 600; color: var(--text-2); }
 .reason--crashed, .reason--failed_to_start, .reason--killed_after_timeout { color: var(--danger); }
 .reason--window_closed, .reason--runrail_shutdown { color: var(--text-3); }
