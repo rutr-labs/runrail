@@ -4324,6 +4324,14 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .vars-edit input { height: 32px; }
 .vars-item-actions { display: flex; gap: 4px; }
 .vars-item-actions .icon-button { width: 30px; height: 30px; }
+/* Every variable row keeps room for all three buttons, so the values start
+   at the same place whether or not a row has "make it a secret". */
+@media (min-width: 721px) {
+  .settings-vars .vars-item { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) calc(3 * 30px + 2 * 4px); }
+  .settings-vars .vars-item-actions { justify-content: flex-end; }
+}
+/* With "Change" open the row grows tall; its name stays at the top. */
+.vars-item:has(.vars-scope-edit) { align-items: start; }
 .icon-button.is-danger:hover { color: var(--danger); border-color: var(--danger-border); background: var(--danger-soft); }
 /* Where a variable goes: everything, or chosen projects, workflows and services. */
 .vars-add-scope { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-start; }
