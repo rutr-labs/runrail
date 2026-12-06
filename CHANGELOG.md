@@ -137,6 +137,9 @@ service, as before. A third migration adds columns to three tables.
   in Settings → Access, in place of the old "RunRail has no sign-in" warning.
 
 ### Security
+- The interface's JavaScript packages are updated to releases with their
+  published fixes: react-router, which is part of the interface, and vite,
+  vitest and their dependencies, which are only used to build and test it.
 - Tasks and services are no longer started with `RUNRAIL_TOKEN` in their
   environment, as was already true of `RUNRAIL_SECRETS_KEY`.
 
