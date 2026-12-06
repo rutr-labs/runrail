@@ -25,6 +25,7 @@ from runrail.models import (
     ServiceStopReason,
     TaskType,
 )
+from runrail.notify import check_target
 from runrail.run_parameters import check_definitions
 from runrail.services.windows import validate_windows
 
@@ -39,19 +40,16 @@ UTCDateTime = Annotated[datetime, AfterValidator(_as_utc)]
 
 
 def webhook_url(value: str | None) -> str | None:
-    """A webhook must be an http(s) URL with a host. Anything else (file://,
-    ftp://, a bare path) would have RunRail open it on every alert."""
+    """A webhook (an http(s) URL with a host) or an Apprise URL. Anything else
+    (file://, a bare path) is refused; notify.check_target says which."""
     if value is None or not value.strip():
         return None
     value = value.strip()
     if variables.references(value):
-        # Kept in a secret and read when an alert goes out; delivery still
-        # refuses anything that turns out not to be http(s).
+        # Kept in a secret and read when an alert goes out; delivery checks
+        # what it turns out to be.
         return value
-    parts = urlsplit(value)
-    if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise ValueError("must be an http(s) URL with a host")
-    return value
+    return check_target(value)
 
 
 # ─── What a narrower token is not shown ─────────────────────────────────
@@ -68,8 +66,11 @@ def shown_address(value: str | None) -> str | None:
         return value
     if variables.REFERENCE.fullmatch(value.strip()):
         return value  # only the secret's name, which is not the address
-    host = urlsplit(value).hostname
-    return f"{urlsplit(value).scheme}://{host}/…" if host else HIDDEN
+    parts = urlsplit(value)
+    if parts.scheme not in ("http", "https"):
+        # An Apprise URL keeps its token where a webhook keeps its host.
+        return f"{parts.scheme}://…" if parts.scheme and "://" in value else HIDDEN
+    return f"{parts.scheme}://{parts.hostname}/…" if parts.hostname else HIDDEN
 
 
 def shown_values(values: dict[str, Any] | None) -> dict[str, Any] | None:

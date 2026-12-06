@@ -134,7 +134,8 @@ def test_applying_a_file_with_an_old_webhook_names_the_workflow(client):
                            "tasks": [{"name": "t", "task_type": "shell", "command": "true"}]}]}
     with SessionLocal() as db, pytest.raises(ValueError) as refused:
         apply_workflows(db, data)
-    assert str(refused.value) == "Workflow 'nightly': notify_webhook_url must be an http(s) URL with a host"
+    assert str(refused.value) == ("Workflow 'nightly': notify_webhook_url must be an http(s) URL with a host, "
+                                  "or an Apprise URL such as discord://…")
 
 
 def test_a_dot_env_beside_the_code_does_not_configure_runrail(tmp_path, monkeypatch):

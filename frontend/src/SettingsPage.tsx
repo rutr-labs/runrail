@@ -23,7 +23,7 @@ import { useToast } from './components/toast';
 import { WebhookInput } from './components/SecretOffer';
 import {
   CODE_TRACKING_OPTIONS, MASK, RETENTION_PRESETS, basename, cleanupLine, eventLabel, keyLine,
-  lastCleanupLine, formatCountdown, formatSize, formatUptime, groupEvents, lockedNote, overrideLine,
+  lastCleanupLine, formatCountdown, formatSize, formatUptime, groupEvents, lockedNote, overrideLine, parseServices,
   parseCount, parseDays, pausedBanner, provenance, quietSpans, restoreSummaryLine,
   retentionSentence, sameValue, secretValueProblem, settledSentence, storageSegments,
   systemHeadline, variableNameProblem, type CodeTracking, type VariableRow, type VariablesResponse,
@@ -613,6 +613,10 @@ function NotificationsGroup({ settings, eventKinds, now, onSaved }: GroupProps &
   const webhook = settings.get('notify_webhook_url');
   const events = settings.get('notify_events');
   const quiet = settings.get('quiet_hours');
+  const services = settings.get('apprise_services');
+  const savedServices = valueOf(settings, 'apprise_services') ?? [];
+  const [servicesText, setServicesText] = useState(savedServices.join(', '));
+  useEffect(() => { setServicesText(savedServices.join(', ')); }, [services?.value]);
   const savedUrl = valueOf(settings, 'notify_webhook_url') ?? null;
   const savedEvents = valueOf(settings, 'notify_events') ?? [];
   const savedQuiet = valueOf(settings, 'quiet_hours') ?? null;
@@ -635,9 +639,13 @@ function NotificationsGroup({ settings, eventKinds, now, onSaved }: GroupProps &
 
   if (!webhook || !events || !quiet) return null;
   const quietValue: QuietHours | null = quietOn ? { start, end, timezone: zone.trim() || 'UTC' } : null;
-  const values: Partial<SettingValues> = { notify_webhook_url: urlText.trim() || null, notify_events: chosen, quiet_hours: quietValue };
+  const serviceNames = parseServices(servicesText);
+  const values: Partial<SettingValues> = {
+    notify_webhook_url: urlText.trim() || null, notify_events: chosen, quiet_hours: quietValue,
+    ...(services && !services.locked ? { apprise_services: serviceNames } : {}),
+  };
   const dirty = !sameValue(values.notify_webhook_url, webhook.value) || !sameValue(chosen, events.value)
-    || !sameValue(quietValue, quiet.value);
+    || !sameValue(quietValue, quiet.value) || (!!services && !sameValue(serviceNames, savedServices));
   const toggleKind = (kind: string, on: boolean) =>
     setChosen(prev => on ? [...prev.filter(k => k !== kind), kind] : prev.filter(k => k !== kind));
   const sendTest = async () => {
@@ -671,6 +679,13 @@ function NotificationsGroup({ settings, eventKinds, now, onSaved }: GroupProps &
               {!r && urlText.trim() && urlText.trim() !== savedUrl && <small className="muted">Save first to test this URL.</small>}
             </div>
           </SettingField>
+          {services && (
+            <SettingField setting={services} now={now} htmlFor="setting-apprise-services">
+              <input id="setting-apprise-services" type="text" value={servicesText} disabled={services.locked}
+                     spellCheck={false} autoComplete="off" placeholder="discord, tgram, ntfy"
+                     onChange={e => setServicesText(e.target.value)} />
+            </SettingField>
+          )}
           <SettingField setting={quiet} now={now}>
             <div className="settings-toggle-row">
               <span className="settings-hint">

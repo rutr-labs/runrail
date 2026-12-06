@@ -37,6 +37,8 @@ describe('what looks like a credential', () => {
   it('treats any webhook address as one', () => {
     expect(webhookIsCredential('https://hooks.example.invalid/services/abc')).toBe(true);
     expect(webhookIsCredential('{{ secrets.ALERTS }}')).toBe(false);
+    expect(webhookIsCredential('discord://1234/not-a-real-token')).toBe(true);
+    expect(webhookIsCredential('not a url')).toBe(false);
     expect(webhookIsCredential('')).toBe(false);
     expect(webhookIsCredential('not a url')).toBe(false);
   });
