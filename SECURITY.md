@@ -103,5 +103,6 @@ and requests refused for a missing or wrong API token are not logged.
   secrets, where they are masked, and not in a command.
 
 RunRail makes no outbound connections of its own. The only ones are those
-you configure: a webhook, or installing the packages of an environment you
-define.
+you configure: a webhook or an Apprise service, or installing the packages
+of an environment you define. Which Apprise services may be used is a list
+in Settings; ones that act on the machine itself are off unless added.

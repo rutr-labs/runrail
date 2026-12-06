@@ -17,13 +17,23 @@ to do on upgrade: everything you have saved stays available to every task and
 service, as before. A third migration adds columns to three tables.
 
 ### Added
-- **Apprise as a notification target.** Any URL whose scheme is not http(s) —
-  `discord://`, `tgram://`, `pover://`, `mailto://` and the rest of Apprise's
-  services — is delivered through [Apprise](https://github.com/caronc/apprise),
-  in the default webhook or a workflow's or service's own. It is an optional
-  extra (`pip install 'runrail[apprise]'`); without it a delivery says how to
-  install it. Settings and forms check the URL on save, and a test message
-  names the service rather than echoing a token.
+- **Apprise as a notification target.** An alert address can be an
+  [Apprise](https://github.com/caronc/apprise) URL — `discord://`, `tgram://`,
+  `ntfy://`, `pover://`, `mailto://` and more — in the default webhook or a
+  workflow's or service's own. It is an optional extra
+  (`pip install 'runrail[apprise]'`, not in the container image); without it
+  a delivery says how to install it. Settings and forms check the URL on
+  save, and a test message names the service rather than echoing a token.
+  Contributed by @brunomgalmeida (#28).
+  - **Which services** is a list in Settings → Notifications
+    (`RUNRAIL_APPRISE_SERVICES`): common chat, push and email services by
+    default. Services that act on the machine itself, such as desktop
+    notifications and syslog, are left out unless you add them, and `*`
+    allows all.
+  - **An Apprise URL carries its token**, so it is kept like a webhook's: it
+    can be written `{{ secrets.NAME }}`, the form offers to move it into a
+    secret, a narrower token and the change log see only `discord://…`, and
+    error messages do not repeat it.
 - **Choose where a secret or variable is available:** everything, or chosen
   projects, workflows and services. Adding a secret in Settings asks you to
   choose, with "Everything" one click away. A secret is still hidden in all

@@ -291,6 +291,8 @@ Slack and custom receivers get JSON whose `text` field renders directly. For Mic
 
 Any other Apprise URL — `discord://`, `tgram://`, `pover://`, `mailto://` and the rest of Apprise's services — is delivered through [Apprise](https://github.com/caronc/apprise), which is an optional extra: `pip install 'runrail[apprise]'`. The same URL works in the default webhook, a workflow's or a service's own; Apprise URL options such as `?priority=1` travel in the URL.
 
+Which Apprise services RunRail sends to is a list under Settings → Notifications (or `RUNRAIL_APPRISE_SERVICES`, comma-separated). The default covers the common chat, push and email services; services that act on the machine itself, such as desktop notifications and syslog, are left out until you add them, and `*` allows every one. An Apprise URL holds its token, so keep it in a secret and write `{{ secrets.NAME }}` in the address, as with a webhook.
+
 ## Architecture
 
 FastAPI serves the API and the prebuilt React UI. APScheduler is used purely as a clock, writing due runs into the database. While a run executes, the next scheduled iteration collapses into a single queued run rather than stacking up or vanishing, and a 60-second watchdog looks for schedules that have gone quiet and runs that have missed a deadline.
