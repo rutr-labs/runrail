@@ -46,7 +46,7 @@
 
   --text-1: #f5f6f8;
   --text-2: #a4a9b6;
-  --text-3: #737988;
+  --text-3: #7d8392;  /* 4.5:1 or better on a card, where it has the least contrast */
 
   /* The accent is light itself: primary actions are white, and colour is
      kept for what it means. */
@@ -119,7 +119,7 @@
 
   --text-1: #0d1017;
   --text-2: #4b5160;
-  --text-3: #6d7382;
+  --text-3: #646a79;  /* 4.5:1 or better on the page background */
 
   --accent:        #0d1017;
   --accent-hover:  #000000;
@@ -529,9 +529,10 @@ a.text-link, .text-link { display: inline-flex; align-items: center; gap: 6px; f
 .now-sub a:hover { text-decoration-color: currentColor; }
 .now-sub a.is-down, .now-detail a { color: var(--danger-ink); }
 .now-detail { color: var(--text-1); }
-.now-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; margin-top: 30px; }
+.now-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 .now-actions .btn-md { height: 46px; padding: 0 22px; font-size: 14.5px; }
-.now-actions .btn + .btn { margin-left: -8px; }
+/* The two links stay together, so neither ends up alone on a phone. */
+.now-links { display: flex; align-items: center; gap: 20px; padding-inline: 4px; }
 
 /* The present. */
 .now-beam { display: none; }
@@ -828,6 +829,10 @@ a.instrument:hover { background: var(--bg-hover); }
 .band-head h2 { font-family: var(--font-display); font-size: 26px; font-weight: 600; letter-spacing: -0.03em; }
 .band-head p { font-size: 13px; color: var(--text-3); }
 .band .instruments { margin-bottom: 20px; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+/* Four tiles: four across on a wide screen, two by two below that, never
+   three and one left over. */
+.band .instruments { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1080px) { .band .instruments { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Needs you: one card per thing, coloured by what kind of thing it is. */
 .attn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
@@ -992,6 +997,10 @@ a.tick:hover { transform: scaleY(1.3); }
 .back-link:hover svg { transform: translateX(-2px); }
 .hero-eyebrow { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-3); }
 .hero-eyebrow i { margin: 0 10px; font-style: normal; opacity: 0.6; }
+/* A date wraps as one piece, never leaving "PM" on a line by itself. */
+.hero-eyebrow time { white-space: nowrap; }
+/* A short snippet such as {{ secrets.NAME }} wraps as one piece. */
+code.code-whole { white-space: nowrap; }
 .hero-head h1 {
   margin: 14px 0 0 -0.03em;
   font-family: var(--font-display);
@@ -1018,6 +1027,12 @@ a.tick:hover { transform: scaleY(1.3); }
 .hero-head .detail-actions { margin-top: 28px; gap: 8px; }
 .detail-actions-rule { width: 1px; height: 22px; margin: 0 6px; background: var(--border); }
 .detail-actions .btn-danger { width: 40px; padding: 0; justify-content: center; }
+/* On a phone the divider ends up dangling at a line end and the delete
+   button wraps onto a line of its own; tighter buttons keep it with the rest. */
+@media (max-width: 640px) {
+  .hero-head .detail-actions .btn-md:not(.btn-danger) { padding-inline: 12px; }
+  .hero-head .detail-actions-rule { display: none; }
+}
 
 .detail-cols { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 20px; align-items: start; }
 .detail-main, .detail-aside { min-width: 0; }
@@ -1089,9 +1104,13 @@ thead th:first-child, tbody td:first-child { padding-left: 24px; }
   scrollbar-width: thin;
   background:
     radial-gradient(rgba(var(--ink), 0.07) 1px, transparent 1.4px) 0 0 / 22px 22px;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent);
-          mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+  --fade-l: 20px; --fade-r: 20px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
 }
+/* A deeper fade on a side with more drawing out of view. */
+.pipe-scroll.more-left { --fade-l: 64px; }
+.pipe-scroll.more-right { --fade-r: 64px; }
 .pipe { position: relative; margin: 0 auto; }
 .pipe-edges { position: absolute; inset: 0; overflow: visible; }
 .pipe-edge {
@@ -1481,6 +1500,7 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
 .logsearch-scope select { max-width: 190px; }
 .logsearch-scope .segmented { height: 36px; }
 .logsearch-scope .logsearch-date { flex-direction: row; align-items: center; gap: 8px; }
+.logsearch-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .logsearch-more { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 36px; }
 .logsearch-form .logsearch-hint { padding: 12px 6px 0; }
 .logsearch-form .logsearch-advanced {
@@ -1493,6 +1513,16 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
   .logsearch-bar input { font-size: 17px; }
   .logsearch-bar .btn { height: 40px; padding: 0 16px; }
   .logsearch-more { margin-left: 0; }
+  /* Two even columns on a phone, with the wide controls on rows of their own
+     and the two dates lined up under each other. */
+  .logsearch-scope { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .logsearch-scope select, .logsearch-scope .logsearch-taskname { width: 100%; max-width: none; min-width: 0; }
+  .logsearch-scope .logsearch-stream-pick, .logsearch-dates, .logsearch-more { grid-column: 1 / -1; }
+  .logsearch-stream-pick { justify-self: start; }
+  .logsearch-more { justify-self: start; }
+  .logsearch-dates { display: grid; gap: 8px; }
+  .logsearch-scope .logsearch-date { display: grid; grid-template-columns: 44px minmax(0, 1fr); }
+  .logsearch-scope .logsearch-date input { width: 100%; min-width: 0; }
 }
 
 /* ─── Settings ────────────────────────────────────────────
@@ -1529,7 +1559,9 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
 .sys-card-value { font-family: var(--font-display); font-size: 26px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.15; }
 .sys-card-icon { background: none; border: 0; box-shadow: none; color: var(--text-3); width: auto; height: auto; }
 
-.settings-cols { display: grid; grid-template-columns: 188px minmax(0, 820px); gap: 44px; align-items: start; }
+/* Wide enough on a big screen that the column does not sit off to the left
+   with an empty strip beside it. */
+.settings-cols { display: grid; grid-template-columns: 188px minmax(0, 1040px); gap: 44px; align-items: start; }
 .settings-nav { position: sticky; top: calc(var(--dock-h) + 12px); display: grid; gap: 2px; }
 .settings-nav button {
   height: 36px; padding: 0 14px;
@@ -1541,6 +1573,11 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
 .settings-stack .settings-section { margin: 0; scroll-margin-top: calc(var(--dock-h) + 12px); }
 .settings-head h3 { font-family: var(--font-display); font-size: 19px; font-weight: 600; letter-spacing: -0.025em; }
 .settings-footer { margin-top: 28px; }
+/* Once the line wraps, a separator dot starts each new line; spacing alone
+   reads better there. */
+@media (max-width: 720px) {
+  .settings-footer span + span::before, .settings-footer a::before { content: none; }
+}
 @media (max-width: 1080px) {
   .settings-cols { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .settings-nav { position: static; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
@@ -1561,7 +1598,9 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
   display: flex; flex-direction: column;
   border-radius: var(--r-xl);
   border: 1px solid var(--border-strong);
-  background: var(--bg-modal);
+  /* Solid, unlike the glass of a small dialog: the sheet is tall and the
+     list behind it showed through its empty lower half. */
+  background: var(--bg-raised);
   box-shadow: var(--float-shadow), -40px 0 90px -30px rgba(0, 0, 0, 0.6);
   -webkit-backdrop-filter: blur(30px) saturate(160%);
           backdrop-filter: blur(30px) saturate(160%);
@@ -1781,3 +1820,34 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
 .change-panel .change-more { margin: 0 0 14px; }
 .change-panel > .settings-error { margin: 0 24px 14px; }
 .change-keep { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+/* Strips that scroll sideways on a phone fade at the side with more in it, so
+   a tab cut off at the edge reads as "there is more", not as a broken layout.
+   Driven by the strip's own scroll position; when it does not scroll, there is
+   no fade. Browsers without scroll timelines just show no fade. */
+@property --edge-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --edge-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes edge-fade {
+  0%   { --edge-l: 0px;  --edge-r: 32px; }
+  8%   { --edge-l: 32px; }
+  92%  { --edge-r: 32px; }
+  100% { --edge-l: 32px; --edge-r: 0px; }
+}
+@supports (animation-timeline: scroll()) {
+  @media (max-width: 720px) {
+    .tabs, .settings-nav, .console-tasks {
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--edge-l), #000 calc(100% - var(--edge-r)), transparent);
+              mask-image: linear-gradient(90deg, transparent, #000 var(--edge-l), #000 calc(100% - var(--edge-r)), transparent);
+      animation: edge-fade linear both;
+      animation-timeline: scroll(self inline);
+    }
+  }
+}
+
+/* On a touch screen the small text actions (Edit, Remove, Change) and the
+   compact icon buttons get a finger-sized target; a mouse keeps them small. */
+@media (pointer: coarse) {
+  .edit-link, .delete-link, .text-button { display: inline-flex; align-items: center; min-height: 36px; padding-inline: 10px; }
+  .vars-item-actions .icon-button, .runform-row-actions .icon-button { width: 36px; height: 36px; }
+  .sys-card-action { width: 34px; height: 34px; margin: -8px -10px -8px 0; }
+}

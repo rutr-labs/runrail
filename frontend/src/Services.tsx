@@ -757,7 +757,7 @@ export function ServiceModal({ service, onClose, done }: {
           <label className="field"><span>Environment variables <em>KEY=value, one per line</em></span>
             <EnvVarsInput className="code-input" name="env_vars" format="lines" defaultValue={envText(service?.env_vars_json ?? null)}
                           placeholder={'OLLAMA_HOST=0.0.0.0\nCUDA_VISIBLE_DEVICES=0'} />
-            <small>A value can come from a secret: <code>{'API_TOKEN={{ secrets.NAME }}'}</code></small>
+            <small>A value can come from a secret: <code className="code-whole">{'API_TOKEN={{ secrets.NAME }}'}</code></small>
           </label>
           <label className="field"><span>Notify webhook <em>Optional — crash loops are posted here, else to the default</em></span>
             <WebhookInput name="notify_webhook_url" defaultValue={service?.notify_webhook_url ?? ''}

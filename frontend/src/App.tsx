@@ -1041,8 +1041,10 @@ function Dashboard() {
             <div className="now-actions">
               <Button onClick={next.go}>{next.icon} {next.label}</Button>
               {mood !== 'calm' && <Button variant="ghost" onClick={openPalette}><Play size={14} /> Run a workflow</Button>}
-              <Link className="text-link" to="/runs?view=timeline"><ChartGantt size={13} /> Timeline</Link>
-              <Link className="text-link" to="/wallboard"><MonitorPlay size={13} /> Wallboard</Link>
+              <span className="now-links">
+                <Link className="text-link" to="/runs?view=timeline"><ChartGantt size={13} /> Timeline</Link>
+                <Link className="text-link" to="/wallboard"><MonitorPlay size={13} /> Wallboard</Link>
+              </span>
             </div>
           )}
         </div>
@@ -1865,7 +1867,7 @@ function RunDetail() {
             ? <>after <Link to={`/runs/${run.triggered_by.run_id}`}>{run.triggered_by.workflow_name ?? 'a workflow'} #{run.triggered_by.run_id}</Link></>
             : triggerLabel(run.trigger_type)}
           {run.started_by && <> by {run.started_by}</>}
-          <i>·</i>{formatDate(run.created_at)}
+          <i>·</i><time dateTime={run.created_at}>{formatDate(run.created_at)}</time>
         </p>
         <h1 style={{ viewTransitionName: `run-${run.id}` } as React.CSSProperties}>
           {flow ? <Link to={`/workflows/${flow.id}`}>{flow.name}</Link> : `Run #${run.id}`}
@@ -2055,6 +2057,13 @@ function RunDetail() {
   );
 }
 
+/** A label on the timeline's axis. A run of a few seconds labelled every tick
+ *  "<1s"; under four seconds the ticks show tenths or hundredths instead. */
+function axisLabel(ms: number, totalMs: number): string {
+  if (totalMs >= 4000 || ms === 0) return formatDuration(ms / 1000);
+  return `${(ms / 1000).toFixed(totalMs < 1000 ? 2 : 1)}s`;
+}
+
 function TaskTimeline({ taskRuns, runStart, now }: { taskRuns: TaskRun[]; runStart: string; now: number }) {
   const origin = new Date(runStart).getTime();
   /* An approval gate is a task row that never executed: it has no started_at,
@@ -2205,10 +2214,10 @@ function TaskTimeline({ taskRuns, runStart, now }: { taskRuns: TaskRun[]; runSta
             <span>0s</span>
             {ticks.map(f => (
               <span key={f} style={{ position: 'absolute', left: `${f * 100}%`, transform: 'translateX(-50%)' }}>
-                {formatDuration(totalMs * f / 1000)}
+                {axisLabel(totalMs * f, totalMs)}
               </span>
             ))}
-            <span style={{ marginLeft: 'auto' }}>{formatDuration(totalMs / 1000)}</span>
+            <span style={{ marginLeft: 'auto' }}>{axisLabel(totalMs, totalMs)}</span>
           </div>
           <span className="tl-dur" />
         </div>
@@ -2680,7 +2689,7 @@ function EnvironmentModal({ onClose, done }: { onClose: () => void; done: () => 
             <FilePicker value={executable} onChange={setExecutable} label={kind === 'conda' ? 'Conda executable' : 'Python executable'} placeholder={kind === 'conda' ? 'Optional if conda is on PATH' : 'Required, e.g. /project/.venv/bin/python'} />
           </>
         )}
-        <label className="field"><span>Environment variables <em>JSON, optional</em></span><EnvVarsInput name="vars" format="json" defaultValue="" placeholder={'{"API_MODE": "production"}'} /><small>A value can come from a secret: <code>{'{{ secrets.NAME }}'}</code></small></label>
+        <label className="field"><span>Environment variables <em>JSON, optional</em></span><EnvVarsInput name="vars" format="json" defaultValue="" placeholder={'{"API_MODE": "production"}'} /><small>A value can come from a secret: <code className="code-whole">{'{{ secrets.NAME }}'}</code></small></label>
         <label className="field"><span>Description <em>Optional</em></span><input name="description" placeholder="What is this environment for?" /></label>
         <div className="modal-actions">
           <CancelButton />
@@ -2718,8 +2727,10 @@ function EditEnvironmentModal({ env, onClose, done }: { env: Env; onClose: () =>
           <label className="field"><span>Name</span><input name="name" defaultValue={env.name} required autoFocus /></label>
           <label className="field"><span>Type</span>
             <select name="type" value={kind} onChange={e => setKind(e.target.value)} disabled={env.managed}>
-              <option value="python">Python</option>
-              <option value="conda">Conda</option>
+              {/* The same words as when it was made. */}
+              {env.managed
+                ? <option value={env.env_type}>Managed Python</option>
+                : <><option value="python">Existing Python / virtualenv</option><option value="conda">Conda</option></>}
             </select>
           </label>
         </div>
@@ -2727,7 +2738,7 @@ function EditEnvironmentModal({ env, onClose, done }: { env: Env; onClose: () =>
         <FilePicker value={executable} onChange={setExecutable} label={env.managed ? 'Base Python executable' : kind === 'conda' ? 'Conda executable' : 'Python executable'} placeholder={env.managed ? 'Optional — uses the previous base Python' : 'Required executable path'} />
         {env.managed && <label className="field"><span>Libraries <em>One pip requirement per line</em></span><textarea name="packages" defaultValue={(env.packages_json || []).join('\n')} /></label>}
         {env.build_log && <details><summary>Latest build log</summary><pre className="code-input" style={{ maxHeight: 180, overflow: 'auto' }}>{env.build_log}</pre></details>}
-        <label className="field"><span>Environment variables <em>JSON, optional</em></span><EnvVarsInput name="vars" format="json" defaultValue={env.env_vars_json ? JSON.stringify(env.env_vars_json, null, 2) : ''} placeholder={'{"API_MODE": "production"}'} /><small>A value can come from a secret: <code>{'{{ secrets.NAME }}'}</code></small></label>
+        <label className="field"><span>Environment variables <em>JSON, optional</em></span><EnvVarsInput name="vars" format="json" defaultValue={env.env_vars_json ? JSON.stringify(env.env_vars_json, null, 2) : ''} placeholder={'{"API_MODE": "production"}'} /><small>A value can come from a secret: <code className="code-whole">{'{{ secrets.NAME }}'}</code></small></label>
         <label className="field"><span>Description <em>Optional</em></span><input name="description" defaultValue={env.description || ''} placeholder="What is this environment for?" /></label>
         <div className="modal-actions">
           <CancelButton />

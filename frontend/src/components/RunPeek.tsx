@@ -147,7 +147,7 @@ function RunPeek({ runId, onClose }: { runId: number; onClose: () => void }) {
              aria-label={`Run ${runId}`} tabIndex={-1}>
         <header className="peek-head">
           <p className="hero-eyebrow">
-            Run #{runId}{run && <><i>·</i>{run.trigger_type}<i>·</i>{formatDate(run.created_at)}</>}
+            Run #{runId}{run && <><i>·</i>{run.trigger_type}<i>·</i><time dateTime={run.created_at}>{formatDate(run.created_at)}</time></>}
           </p>
           <button type="button" className="peek-close" onClick={close} aria-label="Close"><X size={16} /></button>
           {run ? (

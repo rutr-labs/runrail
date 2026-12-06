@@ -824,7 +824,7 @@ function VariablesSection() {
           </p>
           <p className="vars-foot-line">
             Read them as <code>$NAME</code>, <code>%NAME%</code> in Windows commands, or <code>os.environ[&quot;NAME&quot;]</code> in Python.
-            A service&apos;s or an environment&apos;s variable, or a webhook address, can take its value from a secret: <code>{'{{ secrets.NAME }}'}</code>.
+            A service&apos;s or an environment&apos;s variable, or a webhook address, can take its value from a secret: <code className="code-whole">{'{{ secrets.NAME }}'}</code>.
           </p>
           <p className="vars-foot-line">
             Choosing where a secret is available keeps it out of environments that have no use for it. It guards against
