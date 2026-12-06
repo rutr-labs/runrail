@@ -799,7 +799,9 @@ a.instrument:hover { background: var(--bg-hover); }
 @media (max-width: 640px) { .instruments { grid-template-columns: repeat(2, minmax(0, 1fr)); } .instrument { padding: 20px 16px; } .instrument-value { font-size: 34px; } }
 
 /* ─── Now: lower grid ─────────────────────────────────── */
-.now-history { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: stretch; }
+/* The long view takes a fixed share beside the activity chart: its heatmap
+   spreads to the width it is given, so it cannot size the column itself. */
+.now-history { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
 .now-history > .panel { margin-bottom: 20px; }
 @media (max-width: 1280px) { .now-history { grid-template-columns: minmax(0, 1fr); } }
 .year-panel-body { padding: 4px 24px 22px; overflow-x: auto; }

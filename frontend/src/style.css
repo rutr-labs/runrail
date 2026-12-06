@@ -1231,17 +1231,33 @@ input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.8); cur
 .log-match-active { background: var(--warning); color: #1a1a2e; }
 
 /* ─── Run heatmap ─────────────────────────────────────── */
-.run-heatmap { padding: 8px 20px 16px; overflow-x: auto; }
-.run-heatmap-months { position: relative; height: 16px; font-size: 10px; color: var(--text-3); }
-.run-heatmap-months span { position: absolute; top: 0; }
+/* The weeks spread across the card the way the activity chart's days do:
+   the squares grow with the width up to 20px, and what is left over goes
+   between the weeks, first week at the left edge and this week at the
+   right. Under 12px they stop shrinking and the grid scrolls instead (six
+   months on a phone). --hm-cols is the number of week columns, set by the
+   component. */
+.run-heatmap {
+  --hm-gap: 3px;
+  --hm-cell: clamp(12px, calc((100cqi - 26px - (var(--hm-cols) - 1) * var(--hm-gap)) / var(--hm-cols)), 20px);
+  --hm-track: repeat(var(--hm-cols), var(--hm-cell));
+  container-type: inline-size;
+  padding: 8px 20px 16px; overflow-x: auto;
+}
+.run-heatmap-months {
+  display: grid; grid-template-columns: var(--hm-track); justify-content: space-between; column-gap: var(--hm-gap);
+  margin-left: 26px; height: 16px; font-size: 10px; color: var(--text-3);
+}
+.run-heatmap-months span { grid-row: 1; white-space: nowrap; }
 .run-heatmap-body { display: flex; gap: 6px; }
 .run-heatmap-dows {
-  display: flex; flex-direction: column; gap: 3px;
+  display: flex; flex-direction: column; gap: var(--hm-gap);
   font-size: 9px; color: var(--text-3); flex-shrink: 0; width: 20px;
 }
-.run-heatmap-dows span { height: 12px; line-height: 12px; }
-.run-heatmap-grid { display: flex; }
-.run-heatmap-col { display: flex; flex-direction: column; }
+.run-heatmap-dows span { display: flex; align-items: center; height: var(--hm-cell); }
+.run-heatmap-grid { flex: 1; display: grid; grid-template-columns: var(--hm-track); justify-content: space-between; column-gap: var(--hm-gap); }
+.run-heatmap-col { display: flex; flex-direction: column; gap: var(--hm-gap); }
+.run-heatmap-col > .run-heatmap-cell { display: block; width: var(--hm-cell); height: var(--hm-cell); }
 .run-heatmap-cell {
   border-radius: 3px; flex-shrink: 0;
   transition: transform .1s var(--ease-out);
@@ -1256,9 +1272,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.8); cur
 }
 [data-theme="light"] .run-heatmap { --hm-empty: rgba(0,0,0,0.06); }
 .run-heatmap-legend {
-  display: flex; align-items: center; gap: 5px; margin-top: 10px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 12px;
   font-size: 10.5px; color: var(--text-3);
 }
+.run-heatmap-key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 
 /* Range selector — slim segmented variant, uppercase to match header rows */
 .run-heatmap-wrap { display: flex; flex-direction: column; min-width: 0; }
