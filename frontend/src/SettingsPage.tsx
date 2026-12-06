@@ -685,7 +685,7 @@ function NotificationsGroup({ settings, eventKinds, now, onSaved }: GroupProps &
                     <input type="time" step={60} value={start} onChange={e => setStart(e.target.value)} aria-label="Quiet hours start" /></label>
                   <label className="field"><span>Until</span>
                     <input type="time" step={60} value={end} onChange={e => setEnd(e.target.value)} aria-label="Quiet hours end" /></label>
-                  <label className="field"><span>Timezone</span>
+                  <label className="field settings-quiet-zone"><span>Timezone</span>
                     <input type="text" list="settings-zones" value={zone} onChange={e => setZone(e.target.value)} aria-label="Quiet hours timezone" />
                   </label>
                   {zones.length > 0 && <datalist id="settings-zones">{zones.map(z => <option key={z} value={z} />)}</datalist>}

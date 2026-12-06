@@ -4021,6 +4021,10 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .settings-field.is-locked input:disabled, .settings-field.is-locked select:disabled { opacity: .55; cursor: not-allowed; }
 .settings-field .settings-locked { color: var(--warning); }
 .settings-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+/* The sentence beside a switch wraps as text, with any icon inline at its
+   start: as a flex row the icon was left alone on a line above the words. */
+.settings-toggle-row .settings-hint { display: block; }
+.settings-toggle-row .settings-hint > svg { vertical-align: -2px; margin-right: 4px; }
 .settings-inline-field { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 .settings-inline-field input[type="number"] { max-width: 120px; }
 .settings-unit { font-size: 12.5px; color: var(--text-3); }
@@ -4128,7 +4132,9 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
   border-inline: 1px solid var(--accent);
 }
 .quiet-ticks { display: flex; justify-content: space-between; margin-top: 4px; font-size: 10px; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.settings-quiet { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); margin-top: 10px; }
+.settings-quiet { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; }
+/* A zone name can be long ("America/Argentina/Buenos_Aires"): it gets the whole row. */
+.settings-quiet-zone { grid-column: 1 / -1; }
 
 /* ── Backup & restore ───────────────────────────────────── */
 .backup-layout { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); align-items: stretch; }
