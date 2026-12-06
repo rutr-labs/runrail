@@ -1671,6 +1671,10 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
 .access-name { font-size: 13px; font-weight: 600; color: var(--text-1); overflow-wrap: anywhere; }
 .access-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-3); min-width: 0; }
 .access-facts code { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-2); background: none; padding: 0; }
+/* On a phone the name and the revoke button share the top line and the
+   facts go under them, as a variable's value does. Left in the middle
+   column, the facts squeezed the name to one letter per line. */
+@media (max-width: 720px) { .access-item .access-facts { grid-column: 1 / -1; grid-row: 2; } }
 .access-fresh { margin-top: 12px; border-color: var(--success-border); background: var(--success-soft); }
 .access-fresh p { margin: 0 0 10px; font-size: 13px; }
 .access-fresh-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -1693,7 +1697,10 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
    Ruled rows, one per change: who, what, when. A row with detail opens to
    each field as it was and as it is. Shared by Settings and a workflow's
    History. */
-.change-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
+/* Two rows of three: in one row of six the settings column left each filter
+   too narrow to show "Everything" or a whole date. */
+.change-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 521px) { .change-filters > .btn { justify-self: start; } }
 @media (max-width: 900px) { .change-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (max-width: 520px) { .change-filters { grid-template-columns: minmax(0, 1fr); } }
 .change-list { list-style: none; margin: 14px 0 0; padding: 0; }

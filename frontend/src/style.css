@@ -4040,6 +4040,10 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .settings-field.is-locked input:disabled, .settings-field.is-locked select:disabled { opacity: .55; cursor: not-allowed; }
 .settings-field .settings-locked { color: var(--warning); }
 .settings-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+/* The sentence beside a switch wraps as text, with any icon inline at its
+   start: as a flex row the icon was left alone on a line above the words. */
+.settings-toggle-row .settings-hint { display: block; }
+.settings-toggle-row .settings-hint > svg { vertical-align: -2px; margin-right: 4px; }
 .settings-inline-field { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 .settings-inline-field input[type="number"] { max-width: 120px; }
 .settings-unit { font-size: 12.5px; color: var(--text-3); }
@@ -4147,7 +4151,9 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
   border-inline: 1px solid var(--accent);
 }
 .quiet-ticks { display: flex; justify-content: space-between; margin-top: 4px; font-size: 10px; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.settings-quiet { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); margin-top: 10px; }
+.settings-quiet { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; }
+/* A zone name can be long ("America/Argentina/Buenos_Aires"): it gets the whole row. */
+.settings-quiet-zone { grid-column: 1 / -1; }
 
 /* ── Backup & restore ───────────────────────────────────── */
 .backup-layout { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); align-items: stretch; }
@@ -4163,8 +4169,11 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .backup-card-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; align-items: flex-start; }
 .backup-card-body > strong { font-size: 14px; color: var(--text-1); }
 .backup-contents { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--text-2); }
-.backup-contents li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.backup-contents li > svg { color: var(--success); flex-shrink: 0; }
+/* The mark keeps to the first line and the words wrap beside it. */
+.backup-contents li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.6; }
+.backup-contents li > svg { color: var(--success); flex-shrink: 0; margin-top: 4px; }
+.backup-contents li > span { min-width: 0; }
+.backup-contents .path-chip { margin: 0 2px; }
 .backup-contents li.is-out { color: var(--text-3); }
 .backup-contents li.is-out > svg { color: var(--text-3); }
 .restore-pane { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -4334,6 +4343,14 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .vars-edit input { height: 32px; }
 .vars-item-actions { display: flex; gap: 4px; }
 .vars-item-actions .icon-button { width: 30px; height: 30px; }
+/* Every variable row keeps room for all three buttons, so the values start
+   at the same place whether or not a row has "make it a secret". */
+@media (min-width: 721px) {
+  .settings-vars .vars-item { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) calc(3 * 30px + 2 * 4px); }
+  .settings-vars .vars-item-actions { justify-content: flex-end; }
+}
+/* With "Change" open the row grows tall; its name stays at the top. */
+.vars-item:has(.vars-scope-edit) { align-items: start; }
 .icon-button.is-danger:hover { color: var(--danger); border-color: var(--danger-border); background: var(--danger-soft); }
 /* Where a variable goes: everything, or chosen projects, workflows and services. */
 .vars-add-scope { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-start; }
@@ -4345,6 +4362,15 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .vars-scope-edit {
   display: flex; flex-direction: column; gap: 10px; margin-top: 4px; padding: 10px 12px;
   border-radius: var(--r-md, 10px); background: var(--bg-input); border: 1px solid var(--border);
+}
+/* "Chosen places" once there are many: a filter box, the chosen ones kept
+   in sight above, and the rest scrolling inside a capped height. */
+.vars-places-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.vars-places-filter { flex: 1 1 200px; max-width: 320px; }
+.vars-places-filter input { height: 32px; }
+.vars-places-list {
+  margin-top: 0; max-height: min(264px, 50vh); overflow-y: auto; overscroll-behavior: contain;
+  padding: 10px; border-radius: var(--r-md); background: var(--bg-input); border: 1px solid var(--border);
 }
 .vars-where { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .vars-where .text-button { font-size: 11.5px; }
