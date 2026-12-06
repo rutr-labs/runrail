@@ -78,8 +78,11 @@ export function changeSentence(entry: Pick<Change, 'action' | 'kind' | 'name' | 
     case 'token revoked': return `revoked the token ${name}`;
     case 'sign-in failed': {
       const address = entry.after?.address;
-      return typeof address === 'string' ? `tried to sign in from ${address} with a token that is not valid`
-        : 'tried to sign in with a token that is not valid';
+      const from = typeof address === 'string' ? ` from ${address}` : '';
+      const attempts = entry.after?.attempts;
+      return typeof attempts === 'number'
+        ? `tried ${attempts} wrong tokens${from}; more wrong ones from there wait a few minutes`
+        : `tried to sign in${from} with a token that is not valid`;
     }
     case 'sign-in link reset': return 'made a new sign-in link';
     case 'file applied': return `applied ${name || 'a file'}`;

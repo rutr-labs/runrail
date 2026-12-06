@@ -582,9 +582,13 @@ main {
 .modal-close:hover { background: var(--bg-hover); color: var(--text-1); }
 .modal-body { padding: 20px 22px; }
 .modal-actions {
-  display: flex; align-items: center; justify-content: flex-end;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
   gap: 8px; padding: 16px 22px; border-top: 1px solid var(--border);
 }
+/* Most dialogs end their form with the footer, inside .modal-body's own
+   padding. It reaches back out to the dialog's edges, so its rule spans the
+   dialog like the header's and its buttons line up with the fields. */
+.modal-body > .modal-actions { margin: 0 -22px -20px; padding-bottom: 20px; }
 .modal-foot {
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; padding: 14px 20px; border-top: 1px solid var(--border);
@@ -1227,17 +1231,33 @@ input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.8); cur
 .log-match-active { background: var(--warning); color: #1a1a2e; }
 
 /* ─── Run heatmap ─────────────────────────────────────── */
-.run-heatmap { padding: 8px 20px 16px; overflow-x: auto; }
-.run-heatmap-months { position: relative; height: 16px; font-size: 10px; color: var(--text-3); }
-.run-heatmap-months span { position: absolute; top: 0; }
+/* The weeks spread across the card the way the activity chart's days do:
+   the squares grow with the width up to 20px, and what is left over goes
+   between the weeks, first week at the left edge and this week at the
+   right. Under 12px they stop shrinking and the grid scrolls instead (six
+   months on a phone). --hm-cols is the number of week columns, set by the
+   component. */
+.run-heatmap {
+  --hm-gap: 3px;
+  --hm-cell: clamp(12px, calc((100cqi - 26px - (var(--hm-cols) - 1) * var(--hm-gap)) / var(--hm-cols)), 20px);
+  --hm-track: repeat(var(--hm-cols), var(--hm-cell));
+  container-type: inline-size;
+  padding: 8px 20px 16px; overflow-x: auto;
+}
+.run-heatmap-months {
+  display: grid; grid-template-columns: var(--hm-track); justify-content: space-between; column-gap: var(--hm-gap);
+  margin-left: 26px; height: 16px; font-size: 10px; color: var(--text-3);
+}
+.run-heatmap-months span { grid-row: 1; white-space: nowrap; }
 .run-heatmap-body { display: flex; gap: 6px; }
 .run-heatmap-dows {
-  display: flex; flex-direction: column; gap: 3px;
+  display: flex; flex-direction: column; gap: var(--hm-gap);
   font-size: 9px; color: var(--text-3); flex-shrink: 0; width: 20px;
 }
-.run-heatmap-dows span { height: 12px; line-height: 12px; }
-.run-heatmap-grid { display: flex; }
-.run-heatmap-col { display: flex; flex-direction: column; }
+.run-heatmap-dows span { display: flex; align-items: center; height: var(--hm-cell); }
+.run-heatmap-grid { flex: 1; display: grid; grid-template-columns: var(--hm-track); justify-content: space-between; column-gap: var(--hm-gap); }
+.run-heatmap-col { display: flex; flex-direction: column; gap: var(--hm-gap); }
+.run-heatmap-col > .run-heatmap-cell { display: block; width: var(--hm-cell); height: var(--hm-cell); }
 .run-heatmap-cell {
   border-radius: 3px; flex-shrink: 0;
   transition: transform .1s var(--ease-out);
@@ -1252,9 +1272,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.8); cur
 }
 [data-theme="light"] .run-heatmap { --hm-empty: rgba(0,0,0,0.06); }
 .run-heatmap-legend {
-  display: flex; align-items: center; gap: 5px; margin-top: 10px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 12px;
   font-size: 10.5px; color: var(--text-3);
 }
+.run-heatmap-key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 
 /* Range selector — slim segmented variant, uppercase to match header rows */
 .run-heatmap-wrap { display: flex; flex-direction: column; min-width: 0; }
@@ -1743,6 +1764,11 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 /* Mode picker + timezone: the zone names are the long ones. */
 .sched-row-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; }
 .sched-builder .field-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+/* "Manual runs only" has no timezone beside it: the picker takes the row. */
+.sched-row-main > :only-child { grid-column: 1 / -1; }
+@media (max-width: 560px) {
+  .sched-row-main, .sched-builder .field-row { grid-template-columns: minmax(0, 1fr); }
+}
 .sched-days { display: flex; gap: 6px; flex-wrap: wrap; }
 .day-chip {
   font: inherit; font-size: 12px; font-weight: 600;
@@ -2024,6 +2050,9 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
   color: var(--danger); border-color: var(--danger-border); background: var(--danger-soft);
 }
 .approval-gate-actions-hint { margin-left: auto; font-size: 11.5px; color: var(--text-3); }
+/* Said to a read-only viewer in place of the buttons; unlike the hint beside
+   the buttons, it stays on a phone, where it is the only explanation. */
+.approval-gate-readonly { margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
 
 .approval-gate-confirm {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -2076,6 +2105,11 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 @media (max-width: 560px) {
   .approval-gate-task-sep { display: none; }
   .approval-gate-actions-hint { display: none; }
+  /* Too narrow for three columns: the glyph and the timer share the top
+     line, and the words take the full width under them. */
+  .approval-gate-head { flex-wrap: wrap; row-gap: 12px; }
+  .approval-gate-headtext { order: 1; flex-basis: 100%; }
+  .approval-gate-timer { margin-left: auto; }
 }
 
 /* ═══ Resume dialog ═════════════════════════════════════
@@ -2086,6 +2120,10 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
   display: flex; flex-direction: column; gap: 16px;
   max-height: 70vh; overflow-y: auto;
 }
+/* The body scrolls and the head and actions stay put, however short the
+   window. */
+.modal:has(> .resume-body) { display: flex; flex-direction: column; overflow: hidden; }
+.modal:has(> .resume-body) > .resume-body { flex: 0 1 auto; min-height: 0; }
 .resume-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .resume-compare-card {
   padding: 11px 13px; border-radius: var(--r-md);
@@ -2229,10 +2267,15 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
    a plain mute. */
 .snooze-anchor { display: inline-flex; }
 /* position/top/left/z-index are owned by the placement code (inline). */
+/* Blurred like the dock's menus, so a busy page behind it does not read
+   through its rows; it scrolls inside itself when a phone is too short. */
 .snooze-pop {
-  width: 340px; padding: 14px;
+  width: min(340px, calc(100vw - 24px)); padding: 14px;
   display: flex; flex-direction: column; gap: 12px;
+  overflow-y: auto; overscroll-behavior: contain;
   background: var(--bg-modal);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+          backdrop-filter: blur(26px) saturate(170%);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-lg);
@@ -2503,6 +2546,13 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .share-note { display: flex; align-items: flex-start; gap: 8px; }
 .share-note > svg { flex-shrink: 0; margin-top: 2px; color: var(--text-3); }
 .share-progress { display: flex; flex-direction: column; gap: 8px; }
+.share-logs button i { white-space: nowrap; }
+/* On a phone the three choices and their sizes do not fit side by side:
+   they stack, each a full-width row with its size at the right. */
+@media (max-width: 560px) {
+  .segmented.share-logs { flex-direction: column; gap: 2px; border-radius: var(--r-lg); }
+  .segmented.share-logs button { flex: none; height: 38px; justify-content: space-between; padding: 0 14px; }
+}
 .share-progress span { font-size: 12px; color: var(--text-3); }
 
 /* ═══ Log search page ═══════════════════════════════════
@@ -3726,6 +3776,15 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 }
 .service-section legend { font-size: 12.5px; font-weight: 700; color: var(--text-1); padding: 0 6px; }
 .service-section .segmented button { display: inline-flex; align-items: center; gap: 6px; }
+/* The pickers inside dialogs ("When it runs", a task's type): each option
+   keeps one line and a little air at its ends. On a phone four options
+   with their glyphs do not fit a dialog's width, so the glyphs go and the
+   words stay. */
+.service-section .segmented button, .type-pick button { min-width: 0; padding-inline: 10px; white-space: nowrap; }
+@media (max-width: 560px) {
+  .service-section .segmented button, .type-pick button { padding-inline: 6px; }
+  .service-section .segmented button svg, .type-pick button i { display: none; }
+}
 .service-zone { max-width: 420px; }
 .timeout-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .timeout-row input[type="number"] { width: 84px; }
@@ -3742,14 +3801,26 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .service-log { margin-bottom: 14px; }
 .service-log-head select { max-width: 100%; }
 .service-log-body { margin: 0; max-height: 420px; min-height: 140px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 0; }
+/* .log-content's ink is made for the dark console; this log sits on the
+   panel itself, so in light it takes the page's own text colour. */
+[data-theme="light"] .service-log-body { color: var(--text-2); }
 .reason { font-size: 12px; font-weight: 600; color: var(--text-2); }
 .reason--crashed, .reason--failed_to_start, .reason--killed_after_timeout { color: var(--danger); }
 .reason--window_closed, .reason--runrail_shutdown { color: var(--text-3); }
 .muted { color: var(--text-3); font-size: 12.5px; }
 
+/* Times and the exit code stay on one line; only the reason may wrap. */
+.service-history td:not(:nth-child(3)) { white-space: nowrap; }
+.service-history th:last-child, .service-history td:last-child { text-align: right; }
+
 @media (max-width: 560px) {
   .window-row { gap: 8px; }
   .service-open { margin-left: 0; }
+  /* Four columns in a phone's panel: the gutters between them give way,
+     the outer edges keep the panel's own inset. */
+  .service-history th, .service-history td { padding-inline: 8px; }
+  .service-history th:first-child, .service-history td:first-child { padding-left: 24px; }
+  .service-history th:last-child, .service-history td:last-child { padding-right: 24px; }
 }
 
 /* ─── Services on the dashboard ─────────────────────────
@@ -4021,6 +4092,10 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .settings-field.is-locked input:disabled, .settings-field.is-locked select:disabled { opacity: .55; cursor: not-allowed; }
 .settings-field .settings-locked { color: var(--warning); }
 .settings-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+/* The sentence beside a switch wraps as text, with any icon inline at its
+   start: as a flex row the icon was left alone on a line above the words. */
+.settings-toggle-row .settings-hint { display: block; }
+.settings-toggle-row .settings-hint > svg { vertical-align: -2px; margin-right: 4px; }
 .settings-inline-field { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 .settings-inline-field input[type="number"] { max-width: 120px; }
 .settings-unit { font-size: 12.5px; color: var(--text-3); }
@@ -4128,7 +4203,9 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
   border-inline: 1px solid var(--accent);
 }
 .quiet-ticks { display: flex; justify-content: space-between; margin-top: 4px; font-size: 10px; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.settings-quiet { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); margin-top: 10px; }
+.settings-quiet { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; }
+/* A zone name can be long ("America/Argentina/Buenos_Aires"): it gets the whole row. */
+.settings-quiet-zone { grid-column: 1 / -1; }
 
 /* ── Backup & restore ───────────────────────────────────── */
 .backup-layout { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); align-items: stretch; }
@@ -4144,8 +4221,11 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .backup-card-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; align-items: flex-start; }
 .backup-card-body > strong { font-size: 14px; color: var(--text-1); }
 .backup-contents { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--text-2); }
-.backup-contents li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.backup-contents li > svg { color: var(--success); flex-shrink: 0; }
+/* The mark keeps to the first line and the words wrap beside it. */
+.backup-contents li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.6; }
+.backup-contents li > svg { color: var(--success); flex-shrink: 0; margin-top: 4px; }
+.backup-contents li > span { min-width: 0; }
+.backup-contents .path-chip { margin: 0 2px; }
 .backup-contents li.is-out { color: var(--text-3); }
 .backup-contents li.is-out > svg { color: var(--text-3); }
 .restore-pane { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -4315,6 +4395,14 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .vars-edit input { height: 32px; }
 .vars-item-actions { display: flex; gap: 4px; }
 .vars-item-actions .icon-button { width: 30px; height: 30px; }
+/* Every variable row keeps room for all three buttons, so the values start
+   at the same place whether or not a row has "make it a secret". */
+@media (min-width: 721px) {
+  .settings-vars .vars-item { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) calc(3 * 30px + 2 * 4px); }
+  .settings-vars .vars-item-actions { justify-content: flex-end; }
+}
+/* With "Change" open the row grows tall; its name stays at the top. */
+.vars-item:has(.vars-scope-edit) { align-items: start; }
 .icon-button.is-danger:hover { color: var(--danger); border-color: var(--danger-border); background: var(--danger-soft); }
 /* Where a variable goes: everything, or chosen projects, workflows and services. */
 .vars-add-scope { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-start; }
@@ -4326,6 +4414,15 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .vars-scope-edit {
   display: flex; flex-direction: column; gap: 10px; margin-top: 4px; padding: 10px 12px;
   border-radius: var(--r-md, 10px); background: var(--bg-input); border: 1px solid var(--border);
+}
+/* "Chosen places" once there are many: a filter box, the chosen ones kept
+   in sight above, and the rest scrolling inside a capped height. */
+.vars-places-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.vars-places-filter { flex: 1 1 200px; max-width: 320px; }
+.vars-places-filter input { height: 32px; }
+.vars-places-list {
+  margin-top: 0; max-height: min(264px, 50vh); overflow-y: auto; overscroll-behavior: contain;
+  padding: 10px; border-radius: var(--r-md); background: var(--bg-input); border: 1px solid var(--border);
 }
 .vars-where { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .vars-where .text-button { font-size: 11.5px; }
@@ -4379,17 +4476,25 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .runform-row.has-problem { border-color: var(--warning-border); }
 .runform-row-main { display: grid; gap: 8px; align-items: end; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, 1.2fr) auto; }
 .runform-row-extra { display: grid; gap: 8px; align-items: end; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; }
-@media (max-width: 640px) {
-  .runform-row-main, .runform-row-extra { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .runform-row-actions { justify-content: flex-end; }
-}
 .runform-row-main .field:first-child input { font-family: var(--font-mono); font-size: 12.5px; }
-.runform-row-actions { display: flex; gap: 4px; padding-bottom: 2px; }
+.runform-row-actions { display: flex; gap: 4px; padding-bottom: 3px; }
 .runform-row-actions .icon-button { width: 30px; height: 30px; }
 .runform-row-actions .icon-button:disabled { opacity: .35; cursor: default; }
 .runform-required { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); height: 36px; white-space: nowrap; cursor: pointer; }
 .runform-problem { font-size: 12px; color: var(--warning); }
 .runform-add { align-self: flex-start; }
+/* On a phone the two inner rows dissolve into one grid per parameter: name
+   and type side by side, every other field at full width, and Required
+   sharing the last line with move/remove. */
+@media (max-width: 640px) {
+  .runform-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; }
+  .runform-row-main, .runform-row-extra { display: contents; }
+  .runform-row-main > .field:nth-child(n+3), .runform-row > .field, .runform-row-extra > .field { grid-column: 1 / -1; }
+  .runform-row-actions { order: 2; grid-column: 2; align-self: center; justify-content: flex-end; padding-bottom: 0; }
+  .runform-required { order: 1; grid-column: 1; }
+  .runform-required + .runform-required { order: 3; grid-column: 1 / -1; white-space: normal; height: auto; min-height: 36px; }
+  .runform-problem { order: 4; grid-column: 1 / -1; }
+}
 
 .runform-fields { display: flex; flex-direction: column; gap: 14px; }
 .runform-fields .field > span { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
@@ -4419,8 +4524,10 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .changes .panel-head h2 { display: inline-flex; align-items: center; gap: 8px; }
 .changes .panel-head p a { color: var(--accent); }
 .changes-pick { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-3); }
+.changes-pick span { white-space: nowrap; }
+/* min-width: 0, or the longest option sets the width and pushes it out of the card. */
 .changes-pick select {
-  height: 32px; max-width: 260px; font-size: 12.5px; padding: 0 10px; border-radius: var(--r-sm);
+  height: 32px; min-width: 0; max-width: 260px; font-size: 12.5px; padding: 0 10px; border-radius: var(--r-sm);
   color: var(--text-1); background: var(--bg-input); border: 1px solid var(--border-strong);
 }
 .changes-pick select:focus { outline: none; border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--accent-glow); }

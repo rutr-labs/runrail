@@ -97,11 +97,20 @@ def test_the_cookie_is_marked_secure_over_https(client, monkeypatch):
 
 
 def test_a_wrong_token_is_refused_and_repeated_guesses_have_to_wait(client):
-    owner = access.sign_in_token()
     signed_out(client)
     for _ in range(10):
         assert client.post("/api/auth/sign-in", json={"token": access.new_token()}).status_code == 401
-    assert client.post("/api/auth/sign-in", json={"token": owner}).status_code == 429
+    assert client.post("/api/auth/sign-in", json={"token": access.new_token()}).status_code == 429
+
+
+def test_someone_elses_typos_never_lock_out_a_right_token(client):
+    """Behind a reverse proxy every browser shares the proxy's address. Ten
+    wrong tokens from one person must not stop everyone else signing in."""
+    owner = access.sign_in_token()
+    signed_out(client)
+    for _ in range(12):
+        client.post("/api/auth/sign-in", json={"token": access.new_token()})
+    assert client.post("/api/auth/sign-in", json={"token": owner}).status_code == 200
 
 
 def test_signing_out_ends_the_session(client):

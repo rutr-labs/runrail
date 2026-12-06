@@ -23,6 +23,8 @@ describe('changeSentence', () => {
   it('says where a failed sign-in came from, and names nobody', () => {
     const failed = entry('sign-in failed', 'access', null, { address: '127.0.0.1' });
     expect(changeSentence(failed)).toBe('tried to sign in from 127.0.0.1 with a token that is not valid');
+    const many = entry('sign-in failed', 'access', null, { address: '127.0.0.1', attempts: 10 });
+    expect(changeSentence(many)).toBe('tried 10 wrong tokens from 127.0.0.1; more wrong ones from there wait a few minutes');
     expect(changeWho({ who: 'Not signed in', action: 'sign-in failed' })).toBe('Someone');
     expect(changeWho({ who: 'Owner', action: 'updated' })).toBe('Owner');
   });

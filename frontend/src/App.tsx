@@ -40,7 +40,7 @@ import { useNow, useVisibleInterval } from './hooks';
 import { useDataPoll, useLive, useLiveEvents, useSocketState } from './live';
 import { SettingsPage } from './SettingsPage';
 import {
-  ServiceDetail, ServicesPage, ServicesPanel, WallboardServices, serviceCounts, useServices,
+  Parts, ServiceDetail, ServicesPage, ServicesPanel, WallboardServices, serviceCounts, useServices,
 } from './Services';
 import { attemptLabel, attemptTag, groupAttempts } from './attempts';
 import { packLane } from './timeline';
@@ -3734,7 +3734,7 @@ function TaskModal({ workflowId, tasks, project, defaultEnvironment, onClose, do
           <div className="callout">No project is attached to this workflow. File browsing starts at the server browse root.</div>
         )}
         <label className="field"><span>Task name</span><input name="name" placeholder="extract-customers" required autoFocus /></label>
-        <div className="segmented">
+        <div className="segmented type-pick">
           {([['shell', '›_', 'Shell'], ['python', 'Py', 'Python'], ['notebook', 'Nb', 'Notebook'], ['sql', 'SQL', 'SQL']] as const).map(([v, icon, label]) => (
             <button key={v} type="button" className={type === v ? 'active' : ''} onClick={() => { setType(v); setPath(''); }}>
               <i>{icon}</i>{label}
@@ -3830,7 +3830,7 @@ function EditTaskModal({ task, tasks, project, onClose, done }: { task: Task; ta
     <Modal title="Edit task" subtitle="Update this task's configuration." onClose={onClose}>
       <form className="modal-body form-stack" onSubmit={submit}>
         <label className="field"><span>Task name</span><input name="name" defaultValue={task.name} required autoFocus /></label>
-        <div className="segmented">
+        <div className="segmented type-pick">
           {([['shell', '›_', 'Shell'], ['python', 'Py', 'Python'], ['notebook', 'Nb', 'Notebook'], ['sql', 'SQL', 'SQL']] as const).map(([v, icon, label]) => (
             <button key={v} type="button" className={type === v ? 'active' : ''} onClick={() => { setType(v); setPath(''); }}>
               <i>{icon}</i>{label}
@@ -4181,9 +4181,9 @@ function Wallboard() {
                   <span className={`run-pulse ${r.status}`} />
                   <div className="wallboard-live-body">
                     <b title={flowName}>{flowName}</b>
-                    <small>#{r.id} · {r.status === 'waiting_approval'
+                    <small><Parts text={`#${r.id} · ${r.status === 'waiting_approval'
                       ? waitingLine(gates.get(r.id), now)
-                      : `${r.status.replace(/_/g, ' ')} · ${liveDuration(r, now)}`}</small>
+                      : `${r.status.replace(/_/g, ' ')} · ${liveDuration(r, now)}`}`} /></small>
                     {pct != null && (
                       <div className="wb-progress" style={{ '--over-ratio': overRatio.toFixed(3) } as CSSProperties}>
                         <div className="wb-progress-fill" style={{ width: `${pct}%` }}>

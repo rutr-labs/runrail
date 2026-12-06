@@ -8,6 +8,7 @@ import {
   pausedBanner, provenance, restoreSummaryLine, retentionSentence, sameValue,
   keyLine, overrideLine, secretValueProblem, variableNameProblem,
   EVERYTHING, NOWHERE, availableLine, parseNames, receivedLine, referredLine, type Places,
+  chosenPlaces, filterPlaces, placeCount,
   type RetentionPreview, type SecretsKey, type Setting,
 } from './settingsModel';
 
@@ -324,6 +325,29 @@ describe('variables', () => {
       .toMatch(/^Last received .*, by run #812$/);
     expect(receivedLine({ last_received_at: '2026-11-30T10:00:00Z', last_received_run_id: null }, now))
       .toMatch(/, by a service$/);
+  });
+
+  test('the places picker narrows to names holding every word typed', () => {
+    const many: Places = {
+      projects: [{ id: 1, name: 'Payroll' }],
+      workflows: [{ id: 7, name: 'payroll_audit' }, { id: 8, name: 'payroll_ingest' }, { id: 9, name: 'sales_audit' }],
+      services: [{ id: 3, name: 'api' }],
+    };
+    expect(placeCount(many)).toBe(5);
+    expect(filterPlaces(many, '')).toBe(many);
+    expect(filterPlaces(many, '   ')).toBe(many);
+    expect(filterPlaces(many, 'AUDIT').workflows.map(p => p.name)).toEqual(['payroll_audit', 'sales_audit']);
+    expect(filterPlaces(many, 'pay audit')).toEqual({ projects: [], workflows: [{ id: 7, name: 'payroll_audit' }], services: [] });
+    expect(filterPlaces(many, 'payroll').projects).toEqual([{ id: 1, name: 'Payroll' }]);
+    expect(placeCount(filterPlaces(many, 'nothing like it'))).toBe(0);
+  });
+
+  test('the chosen places are listed in picker order, deleted ones left out', () => {
+    expect(chosenPlaces(places, { everything: false, projects: [], workflows: [8, 7, 99], services: [3] }))
+      .toEqual([{ kind: 'workflows', place: { id: 7, name: 'nightly' } }, { kind: 'workflows', place: { id: 8, name: 'hourly' } },
+                { kind: 'services', place: { id: 3, name: 'api' } }]);
+    expect(chosenPlaces(places, EVERYTHING)).toEqual([]);
+    expect(chosenPlaces(places, NOWHERE)).toEqual([]);
   });
 
   test('pass-through names are split on commas and spaces', () => {

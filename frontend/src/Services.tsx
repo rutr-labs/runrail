@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, CalendarClock, Lock, Pencil, Play, Power, RotateCcw, Server, Square,
@@ -281,7 +281,7 @@ export function ServicesPage() {
                       <Link to={`/services/${s.id}`} title={s.name}>{s.name}</Link>
                       <StatusBadge value={s.state} />
                     </h3>
-                    <p className="service-line" title={line.text}>{line.text || ' '}</p>
+                    <p className="service-line" title={line.text}>{line.text ? <Parts text={line.text} /> : ' '}</p>
                     <div className="service-chips">
                       <span className="type-chip">{MODE_LABEL[s.start_mode]}</span>
                       {s.lock_resource && (
@@ -420,7 +420,7 @@ export function ServiceDetail() {
         <div className="panel-head"><div><h2>History</h2><p>Each start, how long it ran, and why it ended</p></div></div>
         {sessions.length === 0 ? <p className="muted panel-pad">It has not run yet.</p> : (
           <div className="table-scroll">
-            <table>
+            <table className="service-history">
               <thead><tr><th>Started</th><th>Ran for</th><th>Ended</th><th>Exit</th></tr></thead>
               <tbody>
                 {sessions.map(x => (
@@ -453,7 +453,7 @@ export function ServiceDetail() {
             )}
             {s.current_session?.pid && <div><dt>Process</dt><dd className="facts-mono">pid {s.current_session.pid}</dd></div>}
             {s.cpu_percent != null && s.rss_bytes != null && (
-              <div><dt>Using</dt><dd title={treeLabel(s) || undefined}>{cpuLabel(s, true)} · {formatBytes(s.rss_bytes)}</dd></div>
+              <div><dt>Using</dt><dd className="facts-wrap" title={treeLabel(s) || undefined}><Parts text={`${cpuLabel(s, true)} · ${formatBytes(s.rss_bytes)}`} /></dd></div>
             )}
           </dl>
           <div className="facts-extra">
@@ -467,6 +467,17 @@ export function ServiceDetail() {
       {editing && <ServiceModal service={s} onClose={() => setEditing(false)} done={() => { setEditing(false); load(); }} />}
     </>
   );
+}
+
+/** A status line in its " · " parts, so that when it wraps it breaks
+ *  between facts ("· 432.4 MB") rather than inside one ("6.4 / MB"). */
+export function Parts({ text }: { text: string }) {
+  const parts = text.split(' · ');
+  // The dot rides at the end of its fact, so a wrapped line ends in "·"
+  // and the next one starts with a fact, never with a stray dot.
+  return <>{parts.map((part, i) => (
+    <Fragment key={i}>{i > 0 && ' '}<span className="line-part">{part}{i < parts.length - 1 && ' ·'}</span></Fragment>
+  ))}</>;
 }
 
 function ServiceLog({ service, sessions }: { service: Service; sessions: ServiceSession[] }) {

@@ -27,6 +27,7 @@ import { CometCanvas } from './ui';
 const TICK_MS = 5000;     // how often the sheet re-anchors to the clock
 const MINUTE = 60_000;
 const MIN_BAR = 5;        // px — a run too short to have a width is still a mark
+const LABEL_CH = 6.5;     // px per character of the 10.5px mono axis labels
 /** How many runs the sheet can hold before its lines blur: spread over a dozen
  *  lines, far more than a single strip could. */
 const LEGIBLE_RUNS = 170;
@@ -144,10 +145,29 @@ export function Board<F extends BoardFlow, R extends BoardRun>({ runs, flows, co
     [flows, runs, owed, failing, max, start, end, Math.floor(now / TICK_MS)]);
 
   const step = fixed
-    ? RANGE_STEPS.find(s => s * scale >= 88) ?? RANGE_STEPS[RANGE_STEPS.length - 1]
+    ? RANGE_STEPS.find(s => s * scale >= 80) ?? RANGE_STEPS[RANGE_STEPS.length - 1]
     : axisStep(past) * Math.max(1, Math.ceil(72 / (axisStep(past) * scale || 72)));
   const marks = width ? railAxis(start - step, end + step, step, new Date(now).getTimezoneOffset()) : [];
   const markLabel = (t: number) => (fixed && (step >= DAY || isMidnight(t)) ? dayLabel(t) : clock(t));
+
+  // The "now" pill sits centred on its line, unless that would push it past
+  // an edge of the sheet; then it hangs inside, flush with the line.
+  const nowLabel = clock(now);
+  const pillW = nowLabel.length * LABEL_CH + 18;
+  const pillAlign = nowX == null ? 'center'
+    : nowX < pillW / 2 ? 'start' : width - nowX < pillW / 2 ? 'end' : 'center';
+  const pill = nowX == null ? null
+    : pillAlign === 'start' ? [nowX, nowX + pillW]
+    : pillAlign === 'end' ? [nowX + 1 - pillW, nowX + 1]
+    : [nowX - pillW / 2, nowX + pillW / 2];
+  // An axis label is left out where it would be cut by an edge of the sheet
+  // or run into the pill. Positions are where the label shows, drift and all.
+  const markHidden = (t: number, label: string) => {
+    const x = fixed ? at(t) : at(t) - at(now) + (nowX ?? 0);
+    const half = (label.length * LABEL_CH) / 2;
+    if (x - half < 0 || x + half > width) return true;
+    return pill != null && x + half + 8 > pill[0] && x - half - 8 < pill[1];
+  };
 
   const inWindow = runs.filter(r => runAt(r) >= start && runAt(r) <= upTo);
   const failedCount = inWindow.filter(r => r.status === 'failed').length;
@@ -203,7 +223,7 @@ export function Board<F extends BoardFlow, R extends BoardRun>({ runs, flows, co
             {width > 0 && (
               <div className="lane-stage" key={key} style={drift}>
                 {marks.map(t => (
-                  <span key={t} className={clsx('board-mark', nowX != null && Math.abs(at(t) - at(now)) < 40 && 'is-hidden',
+                  <span key={t} className={clsx('board-mark', markHidden(t, markLabel(t)) && 'is-hidden',
                                                 fixed && isMidnight(t) && 'is-day')}
                         style={{ left: at(t) }}>{markLabel(t)}</span>
                 ))}
@@ -292,7 +312,7 @@ export function Board<F extends BoardFlow, R extends BoardRun>({ runs, flows, co
             {nowX != null && (
               <>
                 <span className="board-future" style={{ left: nowX }} />
-                <span className="board-now" style={{ left: nowX }}><b>{clock(now)}</b></span>
+                <span className={clsx('board-now', pillAlign !== 'center' && `is-${pillAlign}`)} style={{ left: nowX }}><b>{nowLabel}</b></span>
               </>
             )}
           </div>

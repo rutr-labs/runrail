@@ -465,6 +465,35 @@ export function availableLine(row: Pick<VariableRow, 'project' | 'project_id' | 
   return row.secret ? 'Only where a value refers to it' : 'Nothing yet';
 }
 
+/** From how many places the "Chosen places" picker offers a filter box and
+ *  scrolls inside a capped height. Fewer than this fit as a few rows of chips. */
+export const PLACE_FILTER_FROM = 12;
+
+export function placeCount(places: Places): number {
+  return PLACE_KINDS.reduce((total, { kind }) => total + places[kind].length, 0);
+}
+
+/** The places whose name holds every word typed, in any case: "pay audit"
+ *  finds payroll_audit. An empty filter keeps them all. */
+export function filterPlaces(places: Places, query: string): Places {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return places;
+  const keep = (place: Place) => {
+    const name = place.name.toLowerCase();
+    return words.every(word => name.includes(word));
+  };
+  return { projects: places.projects.filter(keep), workflows: places.workflows.filter(keep), services: places.services.filter(keep) };
+}
+
+/** The places a choice names, in the picker's order. A place deleted since
+ *  it was chosen is left out. */
+export function chosenPlaces(places: Places, value: AvailableTo): { kind: PlaceKind; place: Place }[] {
+  if (value.everything) return [];
+  return PLACE_KINDS.flatMap(({ kind }) => places[kind]
+    .filter(place => value[kind].includes(place.id))
+    .map(place => ({ kind, place })));
+}
+
 /** "Referred to by service api's alerts and the default webhook", or null. */
 export function referredLine(where: string[]): string | null {
   return where.length === 0 ? null : `Referred to by ${listed(where)}`;

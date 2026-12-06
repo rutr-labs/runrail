@@ -170,6 +170,20 @@ def test_a_failed_sign_in_is_recorded_without_what_was_tried(client):
     assert "a-wrong-guess" not in everything_stored()
 
 
+def test_a_run_of_wrong_tokens_is_two_entries_not_one_per_attempt(client):
+    """The first wrong token from an address, and the one that reaches the
+    limit. Attempts past it are turned away unchecked and not written."""
+    from runrail.api.routes_access import MAX_FAILURES
+    owner = client.headers["Authorization"]
+    signed_out(client)
+    for attempt in range(MAX_FAILURES + 5):
+        client.post("/api/auth/sign-in", json={"token": f"rr_wrong-{attempt}"})
+    client.headers["Authorization"] = owner
+    entries = [e for e in client.get("/api/change-log").json()["entries"] if e["action"] == "sign-in failed"]
+    assert [e["after"] for e in reversed(entries)] == [
+        {"address": "testclient"}, {"address": "testclient", "attempts": MAX_FAILURES}]
+
+
 def test_an_approval_and_a_rejection_are_recorded_with_the_note(client):
     workflow = make_workflow(client, "release")
     make_shell_task(client, workflow["id"], "publish", "echo out", requires_approval=True)
