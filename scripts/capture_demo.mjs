@@ -2,6 +2,7 @@
 //
 //   python scripts/seed_demo.py --home /tmp/rr-demo --reset
 //   RUNRAIL_HOME=/tmp/rr-demo runrail serve --port 8795      # in another terminal
+//   export RUNRAIL_DEMO_TOKEN=$(RUNRAIL_HOME=/tmp/rr-demo runrail token --plain)
 //   python scripts/stage_demo.py http://127.0.0.1:8795 /tmp/rr-orders-repo
 //   cd frontend && node ../scripts/capture_demo.mjs http://localhost:8795 /tmp/shots shots
 //   for f in /tmp/shots/*.png; do ffmpeg -i "$f" -c:v libwebp -quality 88 -compression_level 6 "docs/img/$(basename "$f" .png).webp"; done
@@ -27,6 +28,13 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const context = await browser.newContext({
   viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.25, colorScheme: 'dark',
 });
+// RunRail asks for sign-in. The owner's token is traded for a session here,
+// as the sign-in link does, so the pages and their live connection are signed in.
+const token = (process.env.RUNRAIL_DEMO_TOKEN ?? '').trim();
+if (token) {
+  const signedIn = await context.request.post(base + '/api/auth/sign-in', { data: { token } });
+  if (!signedIn.ok()) throw new Error(`sign-in failed: ${signedIn.status()}`);
+}
 const page = await context.newPage();
 // Dark theme, and no ambient motion: a GIF of a breathing glow is just noise.
 await page.addInitScript(() => {
@@ -101,6 +109,8 @@ if (mode === 'shots') {
   }
   await shot('/settings', '08-settings.png');
   await shot('/settings', '11-variables.png', { at: 'section.settings-vars' });
+  await shot('/settings', '13-access.png', { at: 'section.settings-access' });
+  await shot('/settings', '14-change-log.png', { at: 'section.settings-changes', settle: 2500 });
   // Every run of the last day, laid out against time.
   await shot('/runs?view=timeline&span=24h', '12-timeline.png', { settle: 2500 });
   // The scenes scripts/stage_demo.py sets up: a run form, and a run that
