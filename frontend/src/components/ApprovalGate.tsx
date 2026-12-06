@@ -484,7 +484,7 @@ function GateDecision({ gate, run, tasks, prompt, now, onSettled, onDecided }: {
         </div>
       )}
       </>) : (
-        <p className="approval-gate-actions-hint">Approving or rejecting needs run access. This token can only look.</p>
+        <p className="approval-gate-readonly">Approving or rejecting needs run access. This token can only look.</p>
       )}
     </article>
   );

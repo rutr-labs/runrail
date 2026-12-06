@@ -2024,6 +2024,9 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
   color: var(--danger); border-color: var(--danger-border); background: var(--danger-soft);
 }
 .approval-gate-actions-hint { margin-left: auto; font-size: 11.5px; color: var(--text-3); }
+/* Said to a read-only viewer in place of the buttons; unlike the hint beside
+   the buttons, it stays on a phone, where it is the only explanation. */
+.approval-gate-readonly { margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
 
 .approval-gate-confirm {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
