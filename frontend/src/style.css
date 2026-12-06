@@ -2229,10 +2229,15 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
    a plain mute. */
 .snooze-anchor { display: inline-flex; }
 /* position/top/left/z-index are owned by the placement code (inline). */
+/* Blurred like the dock's menus, so a busy page behind it does not read
+   through its rows; it scrolls inside itself when a phone is too short. */
 .snooze-pop {
-  width: 340px; padding: 14px;
+  width: min(340px, calc(100vw - 24px)); padding: 14px;
   display: flex; flex-direction: column; gap: 12px;
+  overflow-y: auto; overscroll-behavior: contain;
   background: var(--bg-modal);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+          backdrop-filter: blur(26px) saturate(170%);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-lg);

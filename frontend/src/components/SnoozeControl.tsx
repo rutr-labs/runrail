@@ -230,14 +230,26 @@ function usePlacement(anchor: HTMLElement | null, open: boolean) {
       const box = anchor?.getBoundingClientRect();
       const panel = ref.current;
       if (!box || !panel) return;
-      const { offsetWidth: width, offsetHeight: height } = panel;
+      // scrollHeight, not offsetHeight: the panel may already be capped from
+      // the last placement, and the full height is what decides the side.
+      const { offsetWidth: width, scrollHeight: natural } = panel;
       const below = box.bottom + 8;
-      const flip = below + height > window.innerHeight - 12 && box.top - 8 - height > 12;
+      const screen = window.innerHeight - 24;
+      // Below if it fits, above if only that fits. On a phone where neither
+      // side has room it slides up over its own trigger, whole, rather than
+      // running off the bottom of the screen; only a screen shorter than the
+      // panel itself makes it scroll inside.
+      const top = below + natural <= window.innerHeight - 12 ? below
+        : box.top - 8 - natural >= 12 ? box.top - 8 - natural
+        : natural <= screen ? Math.max(12, window.innerHeight - 12 - natural)
+        : 12;
+      const maxHeight = natural > screen ? screen : undefined;
       setStyle({
         position: 'fixed',
         zIndex: 120,
-        top: flip ? box.top - 8 - height : below,
+        top,
         left: Math.max(12, Math.min(box.left, window.innerWidth - width - 12)),
+        maxHeight,
         visibility: 'visible',
       });
     };
@@ -245,7 +257,12 @@ function usePlacement(anchor: HTMLElement | null, open: boolean) {
     place();
     window.addEventListener('resize', schedule);
     window.addEventListener('scroll', schedule, true);
+    // Arming "also pause runs" grows the panel; it is placed again so the
+    // confirm button does not land off-screen.
+    const grows = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    if (ref.current) grows?.observe(ref.current);
     return () => {
+      grows?.disconnect();
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener('resize', schedule);
       window.removeEventListener('scroll', schedule, true);
