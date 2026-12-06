@@ -1687,7 +1687,7 @@ a.run-step:hover { background: var(--bg-hover); color: var(--text-1); border-col
 /* Two rows of three: in one row of six the settings column left each filter
    too narrow to show "Everything" or a whole date. */
 .change-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.change-filters > .btn { justify-self: start; }
+@media (min-width: 521px) { .change-filters > .btn { justify-self: start; } }
 @media (max-width: 900px) { .change-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (max-width: 520px) { .change-filters { grid-template-columns: minmax(0, 1fr); } }
 .change-list { list-style: none; margin: 14px 0 0; padding: 0; }
