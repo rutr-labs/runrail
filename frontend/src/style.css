@@ -2076,6 +2076,11 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 @media (max-width: 560px) {
   .approval-gate-task-sep { display: none; }
   .approval-gate-actions-hint { display: none; }
+  /* Too narrow for three columns: the glyph and the timer share the top
+     line, and the words take the full width under them. */
+  .approval-gate-head { flex-wrap: wrap; row-gap: 12px; }
+  .approval-gate-headtext { order: 1; flex-basis: 100%; }
+  .approval-gate-timer { margin-left: auto; }
 }
 
 /* ═══ Resume dialog ═════════════════════════════════════
@@ -2086,6 +2091,10 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
   display: flex; flex-direction: column; gap: 16px;
   max-height: 70vh; overflow-y: auto;
 }
+/* The body scrolls and the head and actions stay put, however short the
+   window. */
+.modal:has(> .resume-body) { display: flex; flex-direction: column; overflow: hidden; }
+.modal:has(> .resume-body) > .resume-body { flex: 0 1 auto; min-height: 0; }
 .resume-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .resume-compare-card {
   padding: 11px 13px; border-radius: var(--r-md);
@@ -2503,6 +2512,13 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .share-note { display: flex; align-items: flex-start; gap: 8px; }
 .share-note > svg { flex-shrink: 0; margin-top: 2px; color: var(--text-3); }
 .share-progress { display: flex; flex-direction: column; gap: 8px; }
+.share-logs button i { white-space: nowrap; }
+/* On a phone the three choices and their sizes do not fit side by side:
+   they stack, each a full-width row with its size at the right. */
+@media (max-width: 560px) {
+  .segmented.share-logs { flex-direction: column; gap: 2px; border-radius: var(--r-lg); }
+  .segmented.share-logs button { flex: none; height: 38px; justify-content: space-between; padding: 0 14px; }
+}
 .share-progress span { font-size: 12px; color: var(--text-3); }
 
 /* ═══ Log search page ═══════════════════════════════════
@@ -4419,8 +4435,10 @@ tbody tr:nth-child(n+9) { animation-delay: .2s; }
 .changes .panel-head h2 { display: inline-flex; align-items: center; gap: 8px; }
 .changes .panel-head p a { color: var(--accent); }
 .changes-pick { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-3); }
+.changes-pick span { white-space: nowrap; }
+/* min-width: 0, or the longest option sets the width and pushes it out of the card. */
 .changes-pick select {
-  height: 32px; max-width: 260px; font-size: 12.5px; padding: 0 10px; border-radius: var(--r-sm);
+  height: 32px; min-width: 0; max-width: 260px; font-size: 12.5px; padding: 0 10px; border-radius: var(--r-sm);
   color: var(--text-1); background: var(--bg-input); border: 1px solid var(--border-strong);
 }
 .changes-pick select:focus { outline: none; border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--accent-glow); }

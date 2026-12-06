@@ -179,7 +179,7 @@ export function ShareRunModal({ runId, runStatus, workflowName, onClose }: Share
           <>
             <div className="field">
               <span>Logs <em>stdout and stderr from every task, failed tasks first</em></span>
-              <div className="segmented">
+              <div className="segmented share-logs">
                 {LOG_MODES.map(mode => (
                   <button
                     key={mode.value}

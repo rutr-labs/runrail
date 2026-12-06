@@ -711,6 +711,9 @@ a.text-link, .text-link { display: inline-flex; align-items: center; gap: 6px; f
   background: var(--text-1); color: var(--bg-base);
   font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
+/* At an edge of the sheet the pill hangs inside, flush with its line. */
+.board-now.is-start b { left: 0; transform: none; }
+.board-now.is-end b { left: auto; right: 0; transform: none; }
 .board-tip {
   --c: var(--text-3);
   position: absolute; z-index: 5;
@@ -744,7 +747,17 @@ a.text-link, .text-link { display: inline-flex; align-items: center; gap: 6px; f
 .board-foot a { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--text-2); }
 .board-foot a:hover { color: var(--text-1); }
 @media (max-width: 1080px) { .board { --name-w: 180px; --next-w: 70px; } .board-legend { display: none; } }
-@media (max-width: 640px) { .board { --name-w: 116px; --next-w: 0px; --pad: 8px; } .lane-next, .lane-run { display: none; } }
+@media (max-width: 640px) {
+  .board { --pad: 8px; }
+  .lane-next, .lane-run { display: none; }
+  /* Too narrow for a name column: each name sits on its own line, over the
+     full width of its rail, so similar names stay apart. */
+  .board .lane { grid-template-columns: minmax(0, 1fr); }
+  .board .lane:not(.lane--axis) { height: auto; padding-top: 12px; }
+  .lane:not(.lane--axis) .lane-track { height: 20px; }
+  .lane--axis .lane-name { display: none; }
+  .lane-name { padding-right: 0; }
+}
 
 /* ─── The timeline (Runs page) ────────────────────────────
    The timetable over any stretch of time, with its span and position above. */
