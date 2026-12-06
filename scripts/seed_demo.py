@@ -455,7 +455,7 @@ def apply_operator_state(db, rng: random.Random, specs: list[dict], current: dat
     leaves untouched."""
     from sqlalchemy import select
 
-    from runrail.models import RunStatus, Workflow, WorkflowRun
+    from runrail.models import RunStatus, TaskRun, TaskRunStatus, Workflow, WorkflowRun
 
     paused = next((spec for spec in specs if spec["auto_pause_failures"]), None)
     if paused:
@@ -470,6 +470,14 @@ def apply_operator_state(db, rng: random.Random, specs: list[dict], current: dat
                        WorkflowRun.status.in_((RunStatus.success, RunStatus.failed)))
                 .order_by(WorkflowRun.id.desc()).limit(workflow.auto_pause_failures)):
             run.status = RunStatus.failed
+            # A failed run shows the task that failed it; without this the
+            # run was red while every one of its tasks was green.
+            last = db.scalars(select(TaskRun).where(TaskRun.workflow_run_id == run.id)
+                              .order_by(TaskRun.id.desc()).limit(1)).first()
+            if last is not None:
+                last.status = TaskRunStatus.failed
+                last.exit_code = 1
+                last.error_message = "Task exited with code 1"
     snoozed = db.get(Workflow, rng.choice(specs)["id"])
     snoozed.snooze_until = current + timedelta(hours=6)
     snoozed.snooze_pauses_runs = True
