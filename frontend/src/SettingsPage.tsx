@@ -28,7 +28,8 @@ import {
   retentionSentence, sameValue, secretValueProblem, settledSentence, storageSegments,
   systemHeadline, variableNameProblem, type CodeTracking, type VariableRow, type VariablesResponse,
   EVERYTHING, NOWHERE, PLACE_KINDS, availableLine, parseNames, receivedLine, referredLine,
-  type AvailableTo, type PlaceKind, type Places,
+  PLACE_FILTER_FROM, chosenPlaces, filterPlaces, placeCount,
+  type AvailableTo, type Place, type PlaceKind, type Places,
   type BackupPreview, type CleanupState, type LastCleanup, type NotifyTestResult, type QuietHours,
   type RestorePoint, type RestoreSummary, type RetentionPreview, type Setting, type SettingKey,
   type SettingValues, type SettingsResponse, type SystemStatus,
@@ -821,10 +822,13 @@ function VariablesSection() {
 const NO_PLACES: Places = { projects: [], workflows: [], services: [] };
 
 /** Where a variable goes. `value` is null until a choice is made, which is
- *  how a new secret starts: it is not handed to everything by default. */
+ *  how a new secret starts: it is not handed to everything by default.
+ *  With many places, the chips get a filter box and scroll inside a capped
+ *  height, and the chosen ones are repeated above so they stay in sight. */
 function ScopeChooser({ id, value, onChange, places }: {
   id: string; value: AvailableTo | null; onChange: (next: AvailableTo) => void; places: Places;
 }) {
+  const [query, setQuery] = useState('');
   const chosen = value != null && !value.everything;
   const toggle = (kind: PlaceKind, placeId: number, on: boolean) => {
     const current = value ?? NOWHERE;
@@ -832,6 +836,21 @@ function ScopeChooser({ id, value, onChange, places }: {
                [kind]: on ? [...current[kind].filter(i => i !== placeId), placeId] : current[kind].filter(i => i !== placeId) });
   };
   const kinds = PLACE_KINDS.filter(({ kind }) => places[kind].length > 0);
+  const total = placeCount(places);
+  const many = total >= PLACE_FILTER_FROM;
+  const shown = filterPlaces(places, many ? query : '');
+  const shownKinds = kinds.filter(({ kind }) => shown[kind].length > 0);
+  const picked = chosen ? chosenPlaces(places, value) : [];
+  const chip = (kind: PlaceKind, place: Place, key: string) => {
+    const on = chosen && value[kind].includes(place.id);
+    return (
+      <label key={key} className={clsx('event-chip', on && 'is-on')}>
+        <input type="checkbox" id={`${id}-${key}`} checked={on} onChange={e => toggle(kind, place.id, e.target.checked)} />
+        <span className="event-chip-box">{on && <Check size={11} />}</span>
+        {place.name}
+      </label>
+    );
+  };
   return (
     <div className="vars-scope" role="group" aria-label="Available to">
       <div className="vars-scope-kind">
@@ -848,26 +867,34 @@ function ScopeChooser({ id, value, onChange, places }: {
       {chosen && (kinds.length === 0 ? (
         <span className="settings-hint">There are no projects, workflows or services to choose yet. Until there are, it is used only where a value refers to it.</span>
       ) : (
-        <div className="event-groups">
-          {kinds.map(({ kind, title }) => (
-            <div key={kind} className="event-group">
-              <span className="event-group-title">{title}</span>
-              <div className="event-chips">
-                {places[kind].map(place => {
-                  const on = value[kind].includes(place.id);
-                  return (
-                    <label key={place.id} className={clsx('event-chip', on && 'is-on')}>
-                      <input type="checkbox" id={`${id}-${kind}-${place.id}`} checked={on}
-                             onChange={e => toggle(kind, place.id, e.target.checked)} />
-                      <span className="event-chip-box">{on && <Check size={11} />}</span>
-                      {place.name}
-                    </label>
-                  );
-                })}
+        <>
+          {many && (
+            <div className="vars-places-head">
+              <div className="field vars-places-filter">
+                <input type="search" value={query} placeholder={`Filter ${total} places`} aria-label="Filter places"
+                       autoComplete="off" spellCheck={false} onChange={e => setQuery(e.target.value)}
+                       onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} />
               </div>
+              <span className="settings-hint">{picked.length === 0 ? 'None chosen yet' : `${picked.length} chosen`}</span>
             </div>
-          ))}
-        </div>
+          )}
+          {many && picked.length > 0 && (
+            <div className="event-group vars-places-chosen">
+              <span className="event-group-title">Chosen</span>
+              <div className="event-chips">{picked.map(({ kind, place }) => chip(kind, place, `chosen-${kind}-${place.id}`))}</div>
+            </div>
+          )}
+          <div className={clsx('event-groups', many && 'vars-places-list')}>
+            {shownKinds.length === 0 ? (
+              <span className="settings-hint">No place has &ldquo;{query.trim()}&rdquo; in its name.</span>
+            ) : shownKinds.map(({ kind, title }) => (
+              <div key={kind} className="event-group">
+                <span className="event-group-title">{title}</span>
+                <div className="event-chips">{shown[kind].map(place => chip(kind, place, `${kind}-${place.id}`))}</div>
+              </div>
+            ))}
+          </div>
+        </>
       ))}
     </div>
   );
