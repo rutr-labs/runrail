@@ -273,6 +273,8 @@ export function LogSearch() {
               </button>
             ))}
           </div>
+          {/* From and To wrap together: on their own, To ended up alone on a line. */}
+          <div className="logsearch-dates">
           <label className="logsearch-date">
             <span>From</span>
             <input type="datetime-local" value={filters.since}
@@ -285,6 +287,7 @@ export function LogSearch() {
                    aria-label="Runs created before"
                    onChange={e => set('until', e.target.value)} />
           </label>
+          </div>
           <button type="button" className="edit-link logsearch-more" onClick={() => setAdvanced(a => !a)}>
             <SlidersHorizontal size={12} /> {advanced ? 'Hide limits' : 'Limits & matching'}
           </button>

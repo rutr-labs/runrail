@@ -1,11 +1,12 @@
 import {useEffect,useState} from 'react';
+import {FolderOpen} from 'lucide-react';
 import {api} from '../api';
 
 type Listing={root:string;path:string;parent:string|null;entries:{name:string;path:string;is_directory:boolean}[]};
 
 export function FilePicker({value,onChange,mode='files',label,placeholder,browseFrom}:{value:string;onChange:(value:string)=>void;mode?:'files'|'directories';label:string;placeholder:string;browseFrom?:string}){
   const[open,setOpen]=useState(false);
-  return <label className="field"><span>{label}</span><div className="path-input"><input value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/><button type="button" className="icon-button" onClick={()=>setOpen(true)} aria-label={`Browse for ${label}`}>⌘</button></div>{open&&<Browser mode={mode} initial={value} browseFrom={browseFrom} onClose={()=>setOpen(false)} onSelect={path=>{onChange(path);setOpen(false)}}/>}</label>
+  return <label className="field"><span>{label}</span><div className="path-input"><input value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/><button type="button" className="icon-button" onClick={()=>setOpen(true)} aria-label={`Browse for ${label}`}><FolderOpen size={15}/></button></div>{open&&<Browser mode={mode} initial={value} browseFrom={browseFrom} onClose={()=>setOpen(false)} onSelect={path=>{onChange(path);setOpen(false)}}/>}</label>
 }
 
 function Browser({mode,initial,browseFrom,onClose,onSelect}:{mode:'files'|'directories';initial:string;browseFrom?:string;onClose:()=>void;onSelect:(path:string)=>void}){

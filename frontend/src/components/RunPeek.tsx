@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, RefreshCw, X } from 'lucide-react';
@@ -8,7 +8,7 @@ import { useNow } from '../hooks';
 import { useDataPoll, useLiveEvents } from '../live';
 import { groupAttempts } from '../attempts';
 import type { Run, TaskRun, Workflow } from '../types';
-import { Button, StatusBadge } from './ui';
+import { Breakable, Button, StatusBadge, useDialogFocus } from './ui';
 import { useToast } from './toast';
 import { useCan } from '../auth';
 
@@ -76,6 +76,8 @@ function RunPeek({ runId, onClose }: { runId: number; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const { toast } = useToast();
   const live = Boolean(run && LIVE(run.status));
+  const sheet = useRef<HTMLElement>(null);
+  useDialogFocus(sheet, 'peek-close');
   const now = useNow(live);
 
   const load = () => {
@@ -141,15 +143,16 @@ function RunPeek({ runId, onClose }: { runId: number; onClose: () => void }) {
   const name = flow?.name ?? (run ? `Workflow ${run.workflow_id}` : '');
   return createPortal(
     <div className={`peek-shade${closing ? ' closing' : ''}`} onMouseDown={e => e.target === e.currentTarget && close()}>
-      <aside className={`peek${run ? ` is-${run.status}` : ''}`} role="dialog" aria-label={`Run ${runId}`}>
+      <aside ref={sheet} className={`peek${run ? ` is-${run.status}` : ''}`} role="dialog" aria-modal="true"
+             aria-label={`Run ${runId}`} tabIndex={-1}>
         <header className="peek-head">
           <p className="hero-eyebrow">
-            Run #{runId}{run && <><i>·</i>{run.trigger_type}<i>·</i>{formatDate(run.created_at)}</>}
+            Run #{runId}{run && <><i>·</i>{run.trigger_type}<i>·</i><time dateTime={run.created_at}>{formatDate(run.created_at)}</time></>}
           </p>
           <button type="button" className="peek-close" onClick={close} aria-label="Close"><X size={16} /></button>
           {run ? (
             <>
-              <h2><Link to={`/workflows/${run.workflow_id}`} title={name}>{name}</Link></h2>
+              <h2><Link to={`/workflows/${run.workflow_id}`} title={name}><Breakable text={name} /></Link></h2>
               <p className="hero-status"><i aria-hidden="true" />{sentence(run, now)}</p>
               <div className="peek-actions">
                 {/* A run waiting on a person: the next step is the decision, and
@@ -204,7 +207,8 @@ function RunPeek({ runId, onClose }: { runId: number; onClose: () => void }) {
                 {focus.error_message && <p className="peek-error">{focus.error_message}</p>}
                 {tail?.taskRunId === focus.id && tail.text
                   ? <pre className="peek-log">{tail.text}</pre>
-                  : <p className="peek-empty">{tail?.taskRunId === focus.id ? 'It has written nothing yet.' : 'Reading its output…'}</p>}
+                  : <p className="peek-empty">{tail?.taskRunId !== focus.id ? 'Reading its output…'
+                      : focus.status === 'running' ? 'It has written nothing yet.' : 'It wrote nothing.'}</p>}
               </section>
             )}
           </div>

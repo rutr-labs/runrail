@@ -38,9 +38,13 @@ export function timeAgo(value?: string | null, now = Date.now()): string {
 export function formatDuration(seconds?: number | null): string {
   if (seconds == null) return '—';
   if (seconds < 1) return '<1s';
-  if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 1 : 0)}s`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${Math.round(seconds % 60)}s`;
+  if (seconds < 9.95) return `${seconds.toFixed(1)}s`;
+  // Round once, up front: rounding the parts separately turned 119.6s into
+  // "1m 60s".
+  const whole = Math.round(seconds);
+  if (whole < 60) return `${whole}s`;
+  const minutes = Math.floor(whole / 60);
+  if (minutes < 60) return `${minutes}m ${whole % 60}s`;
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 

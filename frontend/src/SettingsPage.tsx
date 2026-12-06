@@ -99,8 +99,11 @@ export function SettingsPage() {
   // settings announce themselves.
   useLive(['run_created', 'run_updated', 'service_updated', 'system_updated'], () => loadStatus(), { fallbackMs: STATUS_POLL_MS });
   // Storage sizes arrive from a background measurement; while one is
-  // running, ask again sooner so the bar fills in.
-  useVisibleInterval(status != null && (status.storage.measuring || status.retention.cleanup.running),
+  // running, or the first has not reported yet, ask again sooner so the bar
+  // fills in. Right after the server starts there are no sizes and nothing
+  // measuring yet, and the tile used to say "Measuring…" until a reload.
+  useVisibleInterval(status != null && (status.storage.measuring || storageSegments(status.storage) == null
+                                        || status.retention.cleanup.running),
                      () => loadStatus(), MEASURING_POLL_MS);
 
   // A save changes what the worker does next; the tiles should agree.
@@ -821,7 +824,7 @@ function VariablesSection() {
           </p>
           <p className="vars-foot-line">
             Read them as <code>$NAME</code>, <code>%NAME%</code> in Windows commands, or <code>os.environ[&quot;NAME&quot;]</code> in Python.
-            A service&apos;s or an environment&apos;s variable, or a webhook address, can take its value from a secret: <code>{'{{ secrets.NAME }}'}</code>.
+            A service&apos;s or an environment&apos;s variable, or a webhook address, can take its value from a secret: <code className="code-whole">{'{{ secrets.NAME }}'}</code>.
           </p>
           <p className="vars-foot-line">
             Choosing where a secret is available keeps it out of environments that have no use for it. It guards against

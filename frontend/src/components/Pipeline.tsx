@@ -85,17 +85,29 @@ export function Pipeline({ tasks, statuses, durations, starts = [], ends = [], s
   // How much room there is decides how roomy the drawing can be.
   const scrollRef = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
+  // Which sides have more drawing scrolled out of view. On a phone the
+  // pipeline is often wider than the screen, and a cut-off node alone did not
+  // say there was more to the right.
+  const [more, setMore] = useState({ left: false, right: false });
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    const edges = () => {
+      const left = el.scrollLeft > 2;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      setMore(now => (now.left === left && now.right === right ? now : { left, right }));
+    };
     const measure = () => {
       const style = getComputedStyle(el);
       setRoom(el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+      edges();
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
-    return () => observer.disconnect();
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    el.addEventListener('scroll', edges, { passive: true });
+    return () => { observer.disconnect(); el.removeEventListener('scroll', edges); };
   }, [tasks.length === 0]);
 
   const plan = useMemo(() => {
@@ -159,7 +171,7 @@ export function Pipeline({ tasks, statuses, durations, starts = [], ends = [], s
   }));
 
   return (
-    <div className="pipe-scroll" ref={scrollRef}>
+    <div className={clsx('pipe-scroll', more.left && 'more-left', more.right && 'more-right')} ref={scrollRef}>
       <div className={clsx('pipe', lit && 'is-lit')} style={{ width, height }} role="group" aria-label={label}>
         <svg className="pipe-edges" width={width} height={height} aria-hidden="true">
           {edges.map(edge => (

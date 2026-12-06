@@ -11,7 +11,7 @@ import { rrws } from './ws';
 import { useNow, useVisibleInterval } from './hooks';
 import { useDataPoll } from './live';
 import { formatBytes, formatDuration, timeAgo, viewerZone } from './format';
-import { Button, CancelButton, EmptyState, Modal, PageHeader, StatusBadge } from './components/ui';
+import { Breakable, Button, CancelButton, EmptyState, Modal, PageHeader, StatusBadge } from './components/ui';
 import { useToast } from './components/toast';
 import { FilePicker } from './components/FilePicker';
 import { zoneOptions } from './components/ScheduleBuilder';
@@ -378,7 +378,7 @@ export function ServiceDetail() {
           Service<i>·</i>{MODE_LABEL[s.start_mode]}
           {s.lock_resource && <><i>·</i>{s.lock_mode === 'exclusive' ? 'alone on' : 'shares'} {s.lock_resource}</>}
         </p>
-        <h1>{s.name}</h1>
+        <h1><Breakable text={s.name} /></h1>
         {/* What the supervisor last decided, as the page's verdict. */}
         <p className="hero-status"><i aria-hidden="true" />{line.text || STATE_WORD[s.state] || s.state}</p>
         {s.description && <p className="hero-desc">{s.description}</p>}
@@ -757,7 +757,7 @@ export function ServiceModal({ service, onClose, done }: {
           <label className="field"><span>Environment variables <em>KEY=value, one per line</em></span>
             <EnvVarsInput className="code-input" name="env_vars" format="lines" defaultValue={envText(service?.env_vars_json ?? null)}
                           placeholder={'OLLAMA_HOST=0.0.0.0\nCUDA_VISIBLE_DEVICES=0'} />
-            <small>A value can come from a secret: <code>{'API_TOKEN={{ secrets.NAME }}'}</code></small>
+            <small>A value can come from a secret: <code className="code-whole">{'API_TOKEN={{ secrets.NAME }}'}</code></small>
           </label>
           <label className="field"><span>Notify webhook <em>Optional — crash loops are posted here, else to the default</em></span>
             <WebhookInput name="notify_webhook_url" defaultValue={service?.notify_webhook_url ?? ''}
