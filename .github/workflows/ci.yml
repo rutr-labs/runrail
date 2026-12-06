@@ -236,3 +236,16 @@ jobs:
       - name: Server logs
         if: failure()
         run: cat "$OLD/serve.log" /tmp/runrail-serve.log 2>/dev/null || true
+
+  # The image is how people at home run RunRail, and nothing else builds it
+  # before a release. This builds it and checks what the home-server guide
+  # relies on; see scripts/check_image.sh.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image and check it
+        run: scripts/check_image.sh

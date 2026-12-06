@@ -30,19 +30,23 @@ test('a worker setting saved from its group survives a reload and says so', asyn
   const group = page.getByRole('region', { name: 'Workers' });
   const runs = group.getByLabel('Concurrent runs');
   await expect(runs).toHaveValue(/\d+/);
-  await runs.fill('6');
+  // Not a fixed number: a retry of this test starts from what the first
+  // attempt saved, and Save stays disabled when nothing changed.
+  const wanted = (await runs.inputValue()) === '6' ? '7' : '6';
+  await runs.fill(wanted);
   await group.getByRole('button', { name: 'Save' }).click();
   await expect(group.locator('.settings-field', { hasText: 'Concurrent runs' }).locator('.settings-provenance'))
     .toContainText('saved');
 
   await page.reload();
   const again = page.getByRole('region', { name: 'Workers' });
-  await expect(again.getByLabel('Concurrent runs')).toHaveValue('6');
+  await expect(again.getByLabel('Concurrent runs')).toHaveValue(wanted);
   await expect(again.locator('.settings-field', { hasText: 'Concurrent runs' }).locator('.settings-provenance'))
     .toContainText('saved');
   // The worker reads the same setting; the status card agrees.
-  expect((await status(request)).worker.concurrency).toBe(6);
-  await expect(page.locator('.sys-card', { hasText: 'Worker' })).toContainText('6 at once');
+  // The worker picks a saved setting up within a couple of seconds, not at once.
+  await expect.poll(async () => (await status(request)).worker.concurrency).toBe(Number(wanted));
+  await expect(page.locator('.sys-card', { hasText: 'Worker' })).toContainText(`${wanted} at once`);
 });
 
 test('the retention group previews what a number would delete before it can be saved', async ({ page }) => {

@@ -52,6 +52,7 @@ loopback names, IP addresses and the names you configure with
 `RUNRAIL_PUBLIC_URL` or `RUNRAIL_ALLOWED_HOSTS`. To open it to other
 machines, serve HTTPS: pass `--ssl-certfile` and `--ssl-keyfile`, or put an
 HTTPS proxy in front. RunRail warns when it is reachable over plain HTTP.
+The container image runs as an unprivileged user, not root.
 
 **Secrets.** Secrets are encrypted at rest and masked in logs, notebooks
 and reports. Below `full` access, webhook addresses and the values of
@@ -82,25 +83,24 @@ record for the people who share a RunRail, not tamper-proof evidence:
 someone with write access to the data folder can edit the database directly,
 and requests refused for a missing or wrong API token are not logged.
 
-**What sign-in does not do.**
+**Limits to know about.**
 
-- A `full` token can edit a workflow, so it can run any command as RunRail's
-  user. Treat it like shell access to that account.
-- Tasks run as the same user that owns the data folder. A task can read that
-  folder, including the database and the secrets key. RunRail does not
-  sandbox tasks; run it as a dedicated user with only the access your
-  workflows need.
-- Limiting a secret to chosen workflows is a guard against accidental
-  exposure: a script that prints its environment, or a dependency that
-  collects environment variables, cannot leak a secret it was never given.
-  It is not a security boundary between workflows. Because tasks run as the
-  user that owns the data folder, a task written to read the database and
-  the secrets key can obtain any secret. Where workflows must not be able to
-  read each other's secrets, run them under separate RunRail installs and
-  separate OS users.
-- A `read` token can see task commands and logs. Keep credentials in secrets,
-  not in commands.
-- The container image runs as an unprivileged user, not root.
+- **Full access includes editing workflows.** Someone with a `full` token
+  can change the commands RunRail runs, so give it to the people who
+  maintain the workflows. `read` or `run` is enough for everyone else.
+- **Tasks run under RunRail's own account.** They can use what that account
+  can, including RunRail's data folder. RunRail does not sandbox tasks
+  beyond that, so run it under an account of its own that has access only
+  to what your workflows need.
+- **Choosing where a secret goes prevents accidental exposure.** A script
+  that prints its environment, or a dependency that collects environment
+  variables, never sees a secret it was not given. It is not designed to
+  isolate workflows from each other: tasks share one account and one data
+  folder, which is where the secrets and their key are kept. If two sets of
+  workflows need to be fully separate, give each its own RunRail under its
+  own account.
+- **Read access includes commands and logs.** Keep passwords and keys in
+  secrets, where they are masked, and not in a command.
 
 RunRail makes no outbound connections of its own. The only ones are those
 you configure: a webhook, or installing the packages of an environment you
